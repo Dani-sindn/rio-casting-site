@@ -237,17 +237,25 @@ html:has(.capd[open]){overflow:hidden}
 .lib__swatch::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(100deg,rgba(255,255,255,.05) 0 2px,rgba(0,0,0,.03) 2px 4px);mix-blend-mode:overlay}
 .lib__sym{position:absolute;right:24px;bottom:10px;z-index:1;font:700 clamp(54px,6vw,84px)/1 var(--display);letter-spacing:-.01em;color:rgba(255,255,255,.6);mix-blend-mode:soft-light;text-shadow:0 1px 0 rgba(255,255,255,.4)}
 .lib__stack{display:grid}
-.lib__info{grid-area:1/1;padding:clamp(22px,3vw,34px);display:flex;flex-direction:column;opacity:0;visibility:hidden;transition:opacity .35s var(--ease),visibility 0s .35s}
-.lib__info.is-on{opacity:1;visibility:visible;transition:opacity .45s var(--ease) .05s,visibility 0s}
+.lib__info{padding:clamp(22px,3vw,34px);display:none;flex-direction:column}
+.lib__info.is-on{display:flex}
 .lib__info.is-on>*{animation:fadeUp .5s var(--ease) both}
 .lib__kicker{font:500 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--molten)}
 .lib__info h3{font:600 clamp(26px,2.6vw,36px)/1.05 var(--display);letter-spacing:-.01em;margin:8px 0 10px}
 .lib__info>p{color:var(--muted)}
-.lib__specs{margin-top:20px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.lib__specs{margin-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .spec{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .spec span{display:block;font:500 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.spec b{display:block;margin-top:4px;font-weight:600;font-size:15px}
-.lib__live{margin-top:auto;padding-top:18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;border-top:1px solid var(--line)}
+.spec__v{margin-top:4px;font-weight:600;font-size:15px;line-height:1.4}
+.spec--wide{grid-column:1/-1}
+.spec__list{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:7px;font-weight:500;font-size:14px;color:var(--text)}
+.spec__list li{display:grid;grid-template-columns:118px 1fr;gap:10px}
+.spec__list b{font-weight:600;font-family:var(--mono);font-size:12.5px;letter-spacing:.02em;padding-top:1px}
+.lib__info .lib__factl{margin-top:4px;font:500 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--royal)}
+.lib__info .lib__fact{margin-top:10px;color:var(--text);font-size:16px;line-height:1.6}
+.lib__symnote{position:absolute;left:24px;bottom:16px;z-index:1;font:600 14px/1 var(--mono);letter-spacing:.06em;color:rgba(40,26,0,.78)}
+.lib__symnote:empty{display:none}
+.lib__live{padding-top:18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;border-top:1px solid var(--line)}
 .lib__specs{margin-bottom:22px}
 .lib__live span{color:var(--muted)}
 .lib__live b{font:500 15px var(--mono)}
@@ -426,7 +434,8 @@ html:has(.capd[open]){overflow:hidden}
   .lib__specs{grid-template-columns:1fr 1fr;gap:8px}
   .lib__swatch{height:96px}
   .spec{padding:10px 12px}
-  .spec b{font-size:14px}
+  .spec__v{font-size:14px}
+  .spec__list li{grid-template-columns:1fr;gap:2px}
   .calc__row,.calc__out,.form__row{grid-template-columns:1fr}
   .closing__row{grid-template-columns:1fr}
   .kitco{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 calc(var(--gut) * -1);padding:0 var(--gut) 4px}

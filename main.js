@@ -42,59 +42,74 @@
   ];
 
   const P = "Precious metal", NP = "Non-precious metal";
+  // Client's metal sheet ("Metals and Non Metals"): one fascinating fact, the karats or
+  // alloy, and the colors we cast it in. specs: [label, value, wide?]
+  const GOLD_SW = "linear-gradient(140deg,#FFF3C9 0%,#F1C463 30%,#C98F2A 60%,#7A5212 100%)";
+  const SILVER_SW = "linear-gradient(140deg,#FFFFFF 0%,#E9ECF0 30%,#B5BBC4 65%,#636A75 100%)";
   const METALS = [
-    { id: "gold", name: "Gold", sym: "Au", kicker: P, spot: "XAU",
-      sw: "linear-gradient(140deg,#FFF3C9 0%,#F1C463 30%,#C98F2A 60%,#7A5212 100%)",
-      desc: "Our most-poured metal. Every karat from 10K to 22K, alloyed in yellow, white or rose to match exactly what you have in mind.",
-      specs: [["Karats", "10K · 14K · 18K · 22K"], ["Colors", "Yellow · White · Rose"], ["Best for", "Fine jewelry · Production"]] },
-    { id: "platinum", name: "Platinum", sym: "Pt", kicker: P, spot: "XPT",
-      sw: "linear-gradient(140deg,#FFFFFF 0%,#DDE3EA 30%,#A3ACB8 65%,#4D5563 100%)",
-      desc: "Dense, naturally white and built to last. Platinum's high melting point demands real experience at the bench — it's where three decades show.",
-      specs: [["Alloy", "Pt 950"], ["Melts at", "≈ 1,768 °C"], ["Character", "Dense · Hypoallergenic"]] },
-    { id: "silver", name: "Sterling Silver", sym: "Ag", kicker: P, spot: "XAG",
-      sw: "linear-gradient(140deg,#FFFFFF 0%,#E9ECF0 30%,#B5BBC4 65%,#636A75 100%)",
-      desc: "Bright, versatile and ideal for collections, samples and production runs that still deserve a precious-metal finish.",
-      specs: [["Alloy", "925"], ["Melts at", "≈ 893 °C"], ["Best for", "Collections · Runs"]] },
+    { id: "karat-gold", name: "Karat Gold", sym: "Au", kicker: P, spot: "XAU", sw: GOLD_SW,
+      fact: "An 18K yellow gold ring and an 18K white gold ring both contain 75% gold by weight. The metals blended with the gold help determine its color.",
+      specs: [["Karats", "10K · 14K · 18K · 19.2K · 20K · 22K · 24K", true],
+        ["Colors", `<ul class="spec__list">
+          <li><b>10K</b>Yellow, White, Rose</li>
+          <li><b>14K · 18K</b>PD (nickel free), Yellow, White, Pink, Dark Rose, Bulgari, Tiffany, Nickel free (silver base)</li>
+          <li><b>19.2K (800)</b>Yellow, Pink, White</li>
+          <li><b>20K · 22K</b>White, Yellow, Pink</li></ul>`, true]] },
+    { id: "fine-gold", name: "Fine Gold", sym: "Au", kicker: P, spot: "XAU",
+      sw: "linear-gradient(140deg,#FFF0B0 0%,#F5BE3A 30%,#D18B10 60%,#7A4A00 100%)",
+      fact: "A purity mark of .9999 means 999.9 parts gold per thousand, or 99.99% pure. The U.S. Mint uses gold of this fineness for some of its 24-karat coins.",
+      specs: [["Karats", "24K"], ["Colors", "24K"]] },
+    { id: "sterling", name: "Sterling Silver", sym: "Ag", kicker: P, spot: "XAG", sw: SILVER_SW,
+      fact: "The .925 mark means 925 parts silver per thousand. Copper is a traditional addition that makes sterling harder than fine silver, a useful property for jewelry worn regularly.",
+      specs: [["Alloys", `<ul class="spec__list"><li><b>925 special</b>Deox-silver</li><li><b>925 regular</b>Copper / silver alloy</li><li><b>925 · 3.5% plat</b>Silver with 3.5% platinum</li></ul>`, true], ["Colors", "White"]] },
+    { id: "fine-silver", name: "Fine Silver", sym: "Ag", kicker: P, spot: "XAG",
+      sw: "linear-gradient(140deg,#FFFFFF 0%,#F1F3F6 30%,#C3C9D1 65%,#6E7580 100%)",
+      fact: "The American Silver Eagle offers a familiar example of .999 fine silver. Each bullion coin contains one troy ounce of silver and is 99.9% pure.",
+      specs: [["Fineness", "1000"], ["Colors", "White"]] },
     { id: "palladium", name: "Palladium", sym: "Pd", kicker: P, spot: "XPD",
       sw: "linear-gradient(140deg,#FBFAF6 0%,#D9D4C9 30%,#A39C8E 65%,#5A5448 100%)",
-      desc: "A naturally white platinum-group metal that's lighter on the hand — a refined alternative for white pieces and bands.",
-      specs: [["Alloy", "Pd 950"], ["Melts at", "≈ 1,555 °C"], ["Character", "Light · Naturally white"]] },
+      fact: "Palladium can absorb hydrogen into the metal itself. This silvery-white member of the platinum group is also used in jewelry and in some white gold alloys.",
+      specs: [["Alloy", "950 PD"], ["Colors", "Gray"]] },
+    { id: "silver-color", name: "Silver Color", sym: "", kicker: NP, spot: null,
+      sw: "linear-gradient(140deg,#F7F8FA 0%,#D6DAE0 30%,#A2A9B3 65%,#5A616C 100%)",
+      fact: "A bright silver-colored surface can be created with rhodium plating. This thin layer can give white gold a crisp white finish.",
+      specs: [["Alloy", "Not 925"], ["Colors", "Green, Pink, Yellow"]] },
     { id: "brass", name: "Brass", sym: "CuZn", kicker: NP, spot: null,
       sw: "linear-gradient(140deg,#FFF0B8 0%,#E2C163 30%,#B08A2E 65%,#5C4512 100%)",
-      desc: "Warm, golden and economical. Perfect for prototypes, fit samples and fashion pieces before committing to precious metal.",
-      specs: [["Base", "Copper · Zinc"], ["Melts at", "≈ 900–940 °C"], ["Best for", "Prototypes · Fashion"]] },
+      fact: "Changing the zinc content can shift brass from reddish yellow to a brighter golden tone. That range comes from adjusting the balance of copper and zinc in the alloy.",
+      specs: [["Colors", "Yellow — Pale &amp; Rich"]] },
     { id: "bronze", name: "Bronze", sym: "CuSn", kicker: NP, spot: null,
       sw: "linear-gradient(140deg,#F8D2A8 0%,#D4935A 30%,#A0582A 65%,#4A2410 100%)",
-      desc: "Deep, earthy color with strong detail retention — loved for sculptural work and statement pieces.",
-      specs: [["Base", "Copper · Tin"], ["Melts at", "≈ 950 °C"], ["Best for", "Sculptural work"]] },
-    { id: "white", name: "White Metal", sym: "Wm", kicker: NP, spot: null,
-      sw: "linear-gradient(140deg,#F4F4F2 0%,#CFCFCB 30%,#9A9A96 65%,#55554F 100%)",
-      desc: "A low-melt alloy for fast, affordable production — costume jewelry, components and test runs.",
-      specs: [["Type", "Low-melt alloy"], ["Speed", "Fast production"], ["Best for", "Costume · Components"]] },
-    { id: "aluminum", name: "Aluminum", sym: "Al", kicker: NP, spot: null,
-      sw: "linear-gradient(140deg,#F7F9FB 0%,#D5DBE2 30%,#A9B1BB 65%,#68717C 100%)",
-      desc: "Remarkably light and corrosion-resistant — for oversized pieces, components and prototypes where weight matters.",
-      specs: [["Melts at", "≈ 660 °C"], ["Character", "Very light · Corrosion-resistant"], ["Best for", "Large pieces · Components"]] },
+      fact: "A bell’s sound depends in part on its metal. Tin bronze is a traditional choice for cast bells because of the way it resonates when struck.",
+      specs: [["Alloy", "Silicon Bronze Everdur"], ["Colors", "Bronze — Light &amp; Dark"]] },
     { id: "steel", name: "Steel", sym: "Fe", kicker: NP, spot: null,
       sw: "linear-gradient(140deg,#EEF0F2 0%,#BFC4CA 30%,#868D95 65%,#3F454C 100%)",
-      desc: "Strong, durable stainless steel for hard-wearing pieces, men's jewelry and hardware that has to hold up every day.",
-      specs: [["Type", "Stainless steel"], ["Melts at", "≈ 1,400 °C"], ["Character", "Strong · Tarnish-resistant"]] },
+      fact: "In stainless steel, chromium helps form a thin protective layer on the surface. This layer is what gives stainless grades much of their corrosion resistance.",
+      specs: [["Grade", "316L"], ["Colors", "Steel color"]] },
+    { id: "white-metal", name: "White Metal", sym: "Sn", kicker: NP, spot: null,
+      sw: "linear-gradient(140deg,#F4F4F2 0%,#CFCFCB 30%,#9A9A96 65%,#55554F 100%)",
+      fact: "White metal covers several pale-colored alloys. Many melt at relatively low temperatures, which makes them useful for casting small decorative pieces and fashion jewelry.",
+      specs: [["Type", "Pewter"], ["Colors", "Gray / White"]] },
+    { id: "aluminum", name: "Aluminum", sym: "Al", kicker: NP, spot: null,
+      sw: "linear-gradient(140deg,#F7F9FB 0%,#D5DBE2 30%,#A9B1BB 65%,#68717C 100%)",
+      fact: "Aluminum brings a silvery finish to pieces where weight matters. Its low density makes it useful for larger cast forms that need to stay light.",
+      specs: [["Alloy", "6061"], ["Colors", "Anodized"]] },
     { id: "copper", name: "Copper", sym: "Cu", kicker: NP, spot: null,
       sw: "linear-gradient(140deg,#FFD9C2 0%,#E59466 30%,#B5562E 65%,#5E2410 100%)",
-      desc: "A rich, warm red metal that captures fine detail — for artistic pieces, samples and work that develops a natural patina.",
-      specs: [["Melts at", "≈ 1,085 °C"], ["Character", "Warm red · Patinas naturally"], ["Best for", "Artistic pieces · Samples"]] },
-    { id: "cobalt", name: "Cobalt", sym: "Co", kicker: NP, spot: null,
+      fact: "High-purity copper grades include 99.90% copper and oxygen-free electronic copper at 99.99%. Fresh copper has a warm reddish tone that can develop a brown or green patina over time.",
+      specs: [["Purity", "Pure"], ["Colors", "Red"]] },
+    { id: "cobalt", name: "Cobalt", sym: "CoCr", kicker: NP, spot: null,
       sw: "linear-gradient(140deg,#FFFFFF 0%,#DCE2EC 30%,#9DA8BA 65%,#4A5468 100%)",
-      desc: "A bright white, very hard cobalt alloy that resists scratches — a favorite for wedding bands and men's rings.",
-      specs: [["Type", "Cobalt-chrome alloy"], ["Melts at", "≈ 1,300–1,400 °C"], ["Character", "Bright white · Very hard"]] },
-    { id: "thai", name: "Thai Gold", sym: "23K", kicker: P, spot: "XAU", spotLabel: "Gold spot today",
-      sw: "linear-gradient(140deg,#FFF0B0 0%,#F5BE3A 30%,#D18B10 60%,#7A4A00 100%)",
-      desc: "High-purity gold with the deep, saturated yellow of the Thai tradition — for rich, traditional pieces that show their gold content.",
-      specs: [["Purity", "96.5% · 23K"], ["Color", "Deep yellow"], ["Best for", "Traditional pieces"]] },
-    { id: "gunmetal", name: "Gunmetal", sym: "GM", kicker: NP, spot: null,
+      fact: "Cobalt compounds gave historic Chinese porcelain its distinctive blue glaze. In jewelry, cobalt plays a different role as an alloying element in some platinum formulations.",
+      specs: [["Alloy", "Cobalt Chrome"], ["Colors", "Gray / White"]] },
+    { id: "thay-gold", name: "Thay Gold", sym: "CuZn", symNote: "(base) 1997", kicker: NP, spot: null,
+      sw: "linear-gradient(140deg,#FFF0B0 0%,#EFC24A 30%,#C99320 60%,#6E4A08 100%)",
+      fact: "A brass-based metal blend composed of zinc, magnesium, silicon and copper.",
+      specs: [["Base", "Brass base"], ["Colors", "Green, Yellow, Red, White"]] },
+    { id: "gunmetal", name: "Gunmetal", sym: "CuSnZn", kicker: NP, spot: null,
       sw: "linear-gradient(140deg,#C9CDD3 0%,#80868F 30%,#4A4F57 65%,#1E2126 100%)",
-      desc: "A dark, durable bronze of copper, tin and zinc that holds fine detail — for a deep, gray-toned look on hard-wearing pieces.",
-      specs: [["Base", "Copper · Tin · Zinc"], ["Melts at", "≈ 1,000 °C"], ["Character", "Dark tone · Durable"]] }
+      fact: "Traditional gunmetal is a copper-based casting alloy containing tin and zinc. It has also been used to cast marine valves and fittings.",
+      specs: [["Character", "Very hard metal"], ["Colors", "Dark gray"]] }
   ];
 
   /* -------------------------------------------------------------- formatting */
@@ -168,15 +183,15 @@
     const r = panel.getBoundingClientRect();
     if (r.top > innerHeight * .7 || r.bottom < 80) panel.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
   }));
-  // Every metal's sheet is rendered into the same grid cell, so the card always
-  // takes the height of the tallest one and never jumps when switching.
+  // One sheet per metal; only the chosen one is shown, at its own height.
   const stack = $("#libStack");
   stack.innerHTML = METALS.map(m => `
     <div class="lib__info" data-metal="${m.id}" aria-hidden="true">
       <p class="lib__kicker">${m.kicker}</p>
       <h3>${m.name}</h3>
-      <p>${m.desc}</p>
-      <div class="lib__specs">${m.specs.map(([k, v]) => `<div class="spec"><span>${k}</span><b>${v}</b></div>`).join("")}</div>
+      <p class="lib__factl">Fascinating facts</p>
+      <p class="lib__fact">${m.fact}</p>
+      <div class="lib__specs">${m.specs.map(([k, v, wide]) => `<div class="spec${wide ? " spec--wide" : ""}"><span>${k}</span><div class="spec__v">${v}</div></div>`).join("")}</div>
       <div class="lib__live">${m.spot
         ? `<i class="dot" data-status></i><span>${m.spotLabel || "Spot today"}</span><b data-lib-spot="${m.spot}">—</b>`
         : `<span>Priced per project</span><b>On quote</b>`}<a href="${m.spot ? "#market" : "#start"}">${m.spot ? "See all prices" : "Ask for a quote"} →</a></div>
@@ -186,6 +201,7 @@
     $$(".lib__opt", grid).forEach(t => t.setAttribute("aria-pressed", t.dataset.metal === m.id));
     $("#libSwatch").style.setProperty("--sw", m.sw);
     $("#libSym").textContent = m.sym;
+    $("#libSymNote").textContent = m.symNote || "";
     $$(".lib__info", stack).forEach(el => { const on = el.dataset.metal === m.id; el.classList.toggle("is-on", on); el.setAttribute("aria-hidden", !on); });
   }
   function renderLibPrice() {
