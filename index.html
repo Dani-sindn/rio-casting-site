@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400..700&family=Geist:wght@400..600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <link rel="preload" as="image" href="assets/video/hero-poster.jpg?v=4" />
-<link rel="stylesheet" href="styles.css?v=74" />
+<link rel="stylesheet" href="styles.css?v=76" />
 <script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
@@ -24,6 +24,10 @@
     <path d="M-0.04 0 L81.96 0 L375.87 505 L293.87 505 Z" style="fill:var(--logo-bar,#FF6B0F)"/>
   </symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4.5 20.5c1.2-4 4-6 7.5-6s6.3 2 7.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-c-weight" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="38" width="48" height="16" rx="3"/><path d="M14 34h36"/><rect x="38" y="43" width="12" height="6" rx="1.5"/><path d="M14 46h14"/></g><path d="M24 33l3.5-10h9l3.5 10z" style="fill:var(--ic-accent,#FF6B0F)"/></symbol>
+  <symbol id="i-c-value" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="21" cy="43" r="13"/><circle cx="21" cy="43" r="7.5"/><path d="M38 6h18v18L45 35 31 21z"/></g><circle cx="49" cy="13" r="3.2" style="fill:var(--ic-accent,#FF6B0F)"/></symbol>
+  <symbol id="i-c-karat" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 24h46"/><path d="M14 24l4 29h28l4-29"/><path d="M32 5v11M26.5 10.5h11"/></g><path d="M15.2 28.5h33.6l-.8 5.5H16z" style="fill:var(--ic-accent,#FF6B0F)"/></symbol>
+  <symbol id="i-c-temp" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M26 40V13a6 6 0 0 1 12 0v27"/><circle cx="32" cy="48" r="9"/><path d="M44 14h6M44 22h6M44 30h6"/></g><circle cx="32" cy="48" r="5" style="fill:var(--ic-accent,#FF6B0F)"/><path d="M30 46V28h4v18z" style="fill:var(--ic-accent,#FF6B0F)"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-cast" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(-38 42 17)"><path d="M31 9h22v5a11 11 0 0 1-22 0z"/><path d="M53 11.5h9"/></g><path d="M9 41h46v15H9z"/><path d="M9 48.5h46"/><path d="M22.5 41l2.5-5h7l2.5 5"/></g><path d="M28.6 19c-1.3 5.5 1.2 10-.1 16" fill="none" stroke-width="3.6" stroke-linecap="round" style="stroke:var(--ic-accent,#FF6B0F)"/></symbol>
   <symbol id="i-cad" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="8" width="52" height="36" rx="4"/><path d="M27 44l-2 8h14l-2-8M19 53h26"/><ellipse cx="32" cy="32" rx="11" ry="5"/></g><path d="M32 16.5l5.5 5.5-5.5 6.5-5.5-6.5z" style="fill:var(--ic-accent,#FF6B0F)"/></symbol>
@@ -260,10 +264,10 @@
         <h3>Calculators</h3>
         <p class="muted">Quick estimates for casting and gold work, with today's reference prices. Pick one to open it.</p>
         <div class="calcs__list">
-          <button class="calcs__opt" type="button" data-calc="cast"><i aria-hidden="true">g</i><span><b>Casting weight</b><small>Wax or model to metal, and what that metal is worth</small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
-          <button class="calcs__opt" type="button" data-calc="scrap"><i aria-hidden="true">$</i><span><b>Gold scrap value</b><small>Melt value of your gold by weight and karat</small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
-          <button class="calcs__opt" type="button" data-calc="karat"><i aria-hidden="true">K</i><span><b>Karat alloying</b><small>Raise or lower the karat of your gold</small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
-          <button class="calcs__opt" type="button" data-calc="temp"><i aria-hidden="true">°</i><span><b>Fahrenheit / Celsius</b><small>Convert temperatures, with metal melting points</small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <button class="calcs__opt" type="button" data-calc="cast"><i aria-hidden="true"><svg><use href="#i-c-weight"/></svg></i><span><b>Casting weight</b><small>Wax or model to metal, and what that metal is worth</small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <button class="calcs__opt" type="button" data-calc="scrap"><i aria-hidden="true"><svg><use href="#i-c-value"/></svg></i><span><b>Gold scrap value</b><small>Melt value of your gold by weight and karat</small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <button class="calcs__opt" type="button" data-calc="karat"><i aria-hidden="true"><svg><use href="#i-c-karat"/></svg></i><span><b>Karat alloying</b><small>Raise or lower the karat of your gold</small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <button class="calcs__opt" type="button" data-calc="temp"><i aria-hidden="true"><svg><use href="#i-c-temp"/></svg></i><span><b>Fahrenheit / Celsius</b><small>Convert temperatures, with metal melting points</small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
         </div>
       </div>
     </div>
