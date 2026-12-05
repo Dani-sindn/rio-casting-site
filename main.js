@@ -25,21 +25,38 @@
 
   /* ------------------------------------------------------------------ data */
   const G_PER_OZ = 31.1034768, G_PER_DWT = 1.55517384;
-  const SYMS = ["XAU", "XAG", "XPT", "XPD"]; // reference feed (karat table, estimator, library)
+  const SYMS = ["XAU", "XAG", "XPT", "XPD"]; // reference feed (karat table, calculators, library)
   const KARATS = [["24K", .999], ["22K", .9167], ["18K", .750], ["14K", .585], ["10K", .417]];
 
-  // Wax-to-metal multipliers assume a casting wax with specific gravity ≈ 1.0.
-  const ALLOYS = [
-    { id: "10k",  name: "10K Gold",         sym: "XAU", fine: .417, sg: 11.6 },
-    { id: "14k",  name: "14K Gold",         sym: "XAU", fine: .585, sg: 13.2 },
-    { id: "18k",  name: "18K Gold",         sym: "XAU", fine: .750, sg: 15.6 },
-    { id: "22k",  name: "22K Gold",         sym: "XAU", fine: .917, sg: 17.8 },
-    { id: "pt",   name: "Platinum 950",     sym: "XPT", fine: .950, sg: 20.8 },
-    { id: "pd",   name: "Palladium 950",    sym: "XPD", fine: .950, sg: 12.0 },
-    { id: "ag",   name: "Sterling Silver",  sym: "XAG", fine: .925, sg: 10.4 },
-    { id: "brass",name: "Brass",            sym: null,  fine: 0,    sg: 8.5 },
-    { id: "bronze",name:"Bronze",           sym: null,  fine: 0,    sg: 8.8 }
+  // Calculator data. sg = specific gravity (g/cm³), approximate; fine = precious content.
+  const UNITS_W = [["g", "grams", 1], ["dwt", "pennyweight", G_PER_DWT], ["ozt", "troy oz", G_PER_OZ], ["kg", "kilograms", 1000]];
+  const MATS = [
+    { id: "wax", name: "Casting wax", sg: 1.0, model: true },
+    { id: "resin", name: "Castable resin", sg: 1.1, model: true },
+    { id: "10y", name: "10K Yellow Gold", sg: 11.6, sym: "XAU", fine: .417 },
+    { id: "10w", name: "10K White Gold", sg: 11.1, sym: "XAU", fine: .417 },
+    { id: "14y", name: "14K Yellow Gold", sg: 13.1, sym: "XAU", fine: .585 },
+    { id: "14w", name: "14K White Gold", sg: 12.6, sym: "XAU", fine: .585 },
+    { id: "14r", name: "14K Rose Gold", sg: 13.0, sym: "XAU", fine: .585 },
+    { id: "18y", name: "18K Yellow Gold", sg: 15.6, sym: "XAU", fine: .750 },
+    { id: "18w", name: "18K White Gold", sg: 14.7, sym: "XAU", fine: .750 },
+    { id: "18r", name: "18K Rose Gold", sg: 15.0, sym: "XAU", fine: .750 },
+    { id: "22y", name: "22K Yellow Gold", sg: 17.7, sym: "XAU", fine: .917 },
+    { id: "24k", name: "24K Fine Gold", sg: 19.32, sym: "XAU", fine: .999 },
+    { id: "ag925", name: "Sterling Silver", sg: 10.4, sym: "XAG", fine: .925 },
+    { id: "ag999", name: "Fine Silver", sg: 10.49, sym: "XAG", fine: .999 },
+    { id: "pt950", name: "Platinum 950", sg: 20.7, sym: "XPT", fine: .950 },
+    { id: "pd950", name: "Palladium 950", sg: 12.0, sym: "XPD", fine: .950 },
+    { id: "brass", name: "Brass", sg: 8.5 },
+    { id: "bronze", name: "Bronze", sg: 8.8 },
+    { id: "copper", name: "Copper", sg: 8.96 },
+    { id: "steel", name: "Stainless Steel 316L", sg: 8.0 },
+    { id: "alu", name: "Aluminum 6061", sg: 2.7 },
+    { id: "pewter", name: "White Metal (pewter)", sg: 7.3 }
   ];
+  const KARAT_SCRAP = [["8K", .333], ["9K", .375], ["10K", .417], ["12K", .5], ["14K", .585], ["16K", .667], ["18K", .75], ["19.2K", .8], ["20K", .833], ["21K", .875], ["22K", .917], ["24K", .999]];
+  const KARAT_ALLOY = [["24K", 1], ["22K", .9167], ["20K", .8333], ["19.2K", .8], ["18K", .75], ["14K", .585], ["10K", .417], ["9K", .375], ["8K", .333]];
+  const MELTS = [["Gold", 1064], ["Silver", 962], ["Platinum", 1768], ["Palladium", 1555], ["Copper", 1085], ["Brass", "900–940"], ["Bronze", "≈ 950"], ["Aluminum", 660]];
 
   const P = "Precious metal", NP = "Non-precious metal";
   // Client's metal sheet ("Metals and Non Metals"): one fascinating fact, the karats or
@@ -223,12 +240,12 @@
   setInterval(() => { if (!document.hidden) reloadKitco(); }, 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) reloadKitco(); });
 
-  // Reference spot feed: drives the karat table, the estimator and the library.
+  // Reference spot feed: drives the karat table, the calculators and the library.
   function renderPrices() {
     const g = prices.XAU;
     $("#ktable tbody").innerHTML = KARATS.map(([k, f]) =>
       `<tr><td>${k}</td><td>${(f * 1000).toFixed(1).replace(/\.0$/, "")}</td><td>${g ? usd(g / G_PER_OZ * f) : "—"}</td><td>${g ? usd(g / G_PER_OZ * G_PER_DWT * f) : "—"}</td></tr>`).join("");
-    renderLibPrice(); calc();
+    renderLibPrice(); calcRefresh();
   }
   const setStatus = kind => $$("[data-status]").forEach(d => { d.className = "dot is-" + kind; });
 
@@ -255,28 +272,71 @@
   setInterval(() => { if (!document.hidden) fetchPrices(); }, (RIO.prices && RIO.prices.refreshMs) || 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) fetchPrices(); });
 
-  /* ----------------------------------------------------------- estimator */
-  let mode = "wax";
-  const alloySel = $("#calcAlloy"), wIn = $("#calcW");
-  alloySel.innerHTML = ALLOYS.map(a => `<option value="${a.id}"${a.id === "14k" ? " selected" : ""}>${a.name}</option>`).join("");
-  $$(".seg__b").forEach(b => b.addEventListener("click", () => {
-    mode = b.dataset.mode;
-    $$(".seg__b").forEach(x => { x.classList.toggle("is-on", x === b); x.setAttribute("aria-pressed", x === b); });
-    $("#calcWLabel").textContent = mode === "wax" ? "Wax weight" : "Metal weight";
-    calc();
+  /* ---------------------------------------------------------- calculators */
+  // Pick a calculator from the Metal desk; it opens in a dialog and updates as you type.
+  const cdlg = $("#calcDialog");
+  const num = v => { const n = parseFloat(v); return isFinite(n) && n > 0 ? n : 0; };
+  const fmtN = (v, d = 2) => v.toLocaleString("en-US", { maximumFractionDigits: d });
+  const unitOf = f => UNITS_W.find(u => u[0] === f.u.value);
+  const wFmt = (g, f) => { const u = unitOf(f); return `${fmtN(g / u[2], u[0] === "g" ? 2 : 3)} ${u[0]}` + (u[0] === "g" ? "" : ` · ${fmtN(g)} g`); };
+  $$("[data-units]", cdlg).forEach(sel => { sel.innerHTML = UNITS_W.map(u => `<option value="${u[0]}" title="${u[1]}">${u[0]}</option>`).join(""); });
+  $$("[data-mats]", cdlg).forEach(sel => {
+    const list = sel.dataset.mats === "to" ? MATS.filter(m => !m.model) : MATS;
+    sel.innerHTML = list.map(m => `<option value="${m.id}">${m.name}</option>`).join("");
+    sel.value = sel.dataset.mats === "to" ? "14y" : "wax";
+  });
+  $$("[data-karats]", cdlg).forEach((sel, i) => {
+    const list = sel.dataset.karats === "scrap" ? KARAT_SCRAP : KARAT_ALLOY;
+    sel.innerHTML = list.map(([k, f]) => `<option value="${f}">${k}</option>`).join("");
+    sel.value = String(list.find(([k]) => k === (sel.dataset.karats === "scrap" ? "14K" : sel.name === "from" ? "24K" : "14K"))[1]);
+  });
+  const CALCS = {
+    cast: { title: "Casting weight", run(f) {
+      const from = MATS.find(m => m.id === f.from.value), to = MATS.find(m => m.id === f.to.value);
+      const g = num(f.w.value) * unitOf(f)[2] * to.sg / from.sg;
+      $("[data-o=metal]", f).textContent = g ? wFmt(g, f) : "—";
+      const spot = to.sym && prices[to.sym];
+      $("[data-o=value]", f).textContent = !g ? "—" : !to.sym ? "On quote" : spot ? usd(g * to.fine * spot / G_PER_OZ) : "—";
+    } },
+    scrap: { title: "Gold scrap value", run(f) {
+      if (!f.price.value && prices.XAU) f.price.value = prices.XAU.toFixed(2);
+      const pure = num(f.w.value) * unitOf(f)[2] * parseFloat(f.k.value), price = num(f.price.value);
+      $("[data-o=pure]", f).textContent = pure ? `${fmtN(pure)} g · ${fmtN(pure / G_PER_OZ, 3)} ozt` : "—";
+      $("[data-o=value]", f).textContent = pure && price ? usd(pure * price / G_PER_OZ) : "—";
+    } },
+    karat: { title: "Karat alloying", run(f) {
+      const w = num(f.w.value), a = parseFloat(f.from.value), b = parseFloat(f.to.value), u = unitOf(f)[0];
+      const k = sel => sel.options[sel.selectedIndex].text, out = $("[data-o=mix]", f);
+      const q = v => `<b>${fmtN(v, 3)} ${u}</b>`;
+      if (!w) { out.textContent = "—"; return; }
+      if (a === b) { out.innerHTML = `Your gold is already ${k(f.to)}.`; return; }
+      if (b < a) { const total = w * a / b; out.innerHTML = `To make <b>${k(f.to)}</b>, add ${q(total - w)} of alloy to your ${q(w)} of ${k(f.from)}.<span>Result: ${q(total)} of ${k(f.to)}.</span>`; return; }
+      if (b >= 1) { out.innerHTML = `Pure 24K can't be reached by adding metal — it needs refining.`; return; }
+      const add = w * (b - a) / (1 - b);
+      out.innerHTML = `To make <b>${k(f.to)}</b>, add ${q(add)} of 24K fine gold to your ${q(w)} of ${k(f.from)}.<span>Result: ${q(w + add)} of ${k(f.to)}.</span>`;
+    } },
+    temp: { title: "Fahrenheit / Celsius", run(f, src) {
+      if (src === "c") { const c = parseFloat(f.c.value); f.f.value = isFinite(c) ? +(c * 9 / 5 + 32).toFixed(1) : ""; }
+      else { const t = parseFloat(f.f.value); f.c.value = isFinite(t) ? +((t - 32) * 5 / 9).toFixed(1) : ""; }
+    } }
+  };
+  const melt = $("[data-o=melt]", cdlg);
+  melt.innerHTML = MELTS.map(([n, c]) => {
+    const f = typeof c === "number" ? Math.round(c * 9 / 5 + 32).toLocaleString("en-US") : c === "900–940" ? "1,652–1,724" : "≈ 1,742";
+    return `<li><span>${n}</span><b>${typeof c === "number" ? c.toLocaleString("en-US") : c} °C</b><em>${f} °F</em></li>`;
+  }).join("");
+  $$(".cx", cdlg).forEach(f => f.addEventListener("input", e => CALCS[f.dataset.panel].run(f, e.target.name)));
+  function calcRefresh() { $$(".cx:not([hidden])", cdlg).forEach(f => CALCS[f.dataset.panel].run(f)); }
+  $$(".calcs__opt").forEach(b => b.addEventListener("click", () => {
+    const id = b.dataset.calc;
+    $$(".cx", cdlg).forEach(f => { f.hidden = f.dataset.panel !== id; });
+    $("#calcDialogTitle").textContent = CALCS[id].title;
+    CALCS[id].run($(`.cx[data-panel=${id}]`, cdlg));
+    if (cdlg.showModal) cdlg.showModal();
+    $(".capd__in", cdlg).scrollTop = 0;
   }));
-  alloySel.addEventListener("change", calc); wIn.addEventListener("input", calc);
-  function calc() {
-    const a = ALLOYS.find(x => x.id === alloySel.value), w = parseFloat(wIn.value);
-    const out = $("#calcMetalW"), val = $("#calcValue");
-    if (!a || !(w > 0)) { out.textContent = "—"; val.textContent = "—"; return; }
-    const metalG = mode === "wax" ? w * a.sg : w;
-    out.textContent = `${metalG.toLocaleString("en-US", { maximumFractionDigits: 2 })} g`;
-    if (!a.sym) { val.textContent = "On quote"; return; }
-    const spot = prices[a.sym];
-    val.textContent = spot ? usd(metalG * a.fine * spot / G_PER_OZ) : "—";
-  }
-  calc();
+  $(".capd__x", cdlg).addEventListener("click", () => cdlg.close());
+  cdlg.addEventListener("click", e => { if (e.target === cdlg) cdlg.close(); });
 
   /* -------------------------------------------------------------- globe */
   (() => {

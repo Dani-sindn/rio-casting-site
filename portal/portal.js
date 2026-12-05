@@ -115,55 +115,47 @@
           <div class="signin" id="signin"></div>
         </section>
       </div>`;
-    stepEmail();
+    stepLogin();
   }
 
-  function stepEmail(prefill = "") {
+  // Prototype credentials. In the live portal Río creates each account and the
+  // password is stored only as a secure hash by the auth service.
+  const DEMO = { user: "maria.torres", pass: "Demo2026" };
+
+  function stepLogin() {
     const box = $("#signin");
     box.innerHTML = `
       <p class="eyebrow">Client portal</p>
       <h2>Sign in</h2>
-      <p class="signin__lead">Enter the email your Río Casting account was set up with. We'll send you a one-time code — no password needed.</p>
-      <form id="fEmail" novalidate>
-        <label>Email<input id="email" type="email" autocomplete="email" inputmode="email" required value="${prefill}" placeholder="you@company.com" /></label>
-        <p class="signin__err" id="err" role="alert"></p>
-        <button class="btn btn--molten btn--block" type="submit">Send my code <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
-      </form>
-      <div class="signin__safe"><svg aria-hidden="true"><use href="#i-lock"/></svg><span>Access is by invitation only. Not a client yet? <a class="link" href="../#start">Start a project</a>.</span></div>`;
-    $("#email").focus();
-    $("#fEmail").addEventListener("submit", e => {
-      e.preventDefault();
-      const v = $("#email").value.trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { $("#err").textContent = "Please enter a valid email address."; $("#email").setAttribute("aria-invalid", "true"); return; }
-      stepCode(v);
-    });
-  }
-
-  function stepCode(email) {
-    const box = $("#signin");
-    const masked = email.replace(/^(.)(.*)(@.*)$/, (_, a, b, c) => a + "•".repeat(Math.min(b.length, 6)) + c);
-    box.innerHTML = `
-      <p class="eyebrow">Check your inbox</p>
-      <h2>Enter your code</h2>
-      <p class="signin__lead">We sent a 6-digit code to <b>${masked}</b>. It works once and expires in 10 minutes.</p>
-      <form id="fCode" novalidate>
-        <label><span class="sr">6-digit code</span><input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000" /></label>
-        <p><span class="hint">Prototype: any 6 digits will work.</span></p>
+      <p class="signin__lead">Use the username and password Río Casting set up for your account.</p>
+      <form id="fLogin" novalidate>
+        <label>Username or email<input id="user" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="your.name" /></label>
+        <label>Password
+          <span class="pw"><input id="pass" type="password" autocomplete="current-password" required /><button class="pw__eye" type="button" id="eye" aria-label="Show password" aria-pressed="false">Show</button></span>
+        </label>
+        <p><span class="hint">Prototype: ${DEMO.user} · ${DEMO.pass}</span></p>
         <p class="signin__err" id="err" role="alert"></p>
         <button class="btn btn--molten btn--block" type="submit">Sign in <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
       </form>
-      <div class="signin__alt" style="margin-top:18px">
-        <button class="link" type="button" id="resend">Send a new code</button>
-        <button class="link" type="button" id="change">Use a different email</button>
-      </div>`;
-    const code = $("#code");
-    code.focus();
-    code.addEventListener("input", () => { code.value = code.value.replace(/\D/g, "").slice(0, 6); });
-    $("#resend").addEventListener("click", () => toast("Prototype: a new code would be sent now."));
-    $("#change").addEventListener("click", () => stepEmail(email));
-    $("#fCode").addEventListener("submit", e => {
+      <div class="signin__alt" style="margin-top:18px"><button class="link" type="button" id="forgot">Forgot your password?</button></div>
+      <div class="signin__safe"><svg aria-hidden="true"><use href="#i-lock"/></svg><span>Access is by invitation only. Not a client yet? <a class="link" href="../#start">Start a project</a>.</span></div>`;
+    const user = $("#user"), pass = $("#pass"), eye = $("#eye");
+    user.focus();
+    eye.addEventListener("click", () => {
+      const show = pass.type === "password";
+      pass.type = show ? "text" : "password";
+      eye.textContent = show ? "Hide" : "Show";
+      eye.setAttribute("aria-pressed", show); eye.setAttribute("aria-label", show ? "Hide password" : "Show password");
+    });
+    $("#forgot").addEventListener("click", () => toast("Prototype: we'd email you a link to set a new password."));
+    $("#fLogin").addEventListener("submit", e => {
       e.preventDefault();
-      if (!/^\d{6}$/.test(code.value)) { $("#err").textContent = "Enter the 6 digits from the email."; return; }
+      const u = user.value.trim().toLowerCase(), pw = pass.value;
+      if (!u || !pw) { $("#err").textContent = "Enter your username and password."; return; }
+      if ((u !== DEMO.user && u !== CLIENT.email) || pw !== DEMO.pass) {
+        $("#err").textContent = "That username and password don't match. Check them and try again.";
+        pass.value = ""; pass.focus(); return;
+      }
       signedIn = true; session.set(true);
       location.hash = "#/overview";
     });
@@ -333,7 +325,7 @@
           </div>
           <div class="card">
             <h3>What we never store here</h3>
-            <ul class="ticks no"><li><svg aria-hidden="true"><use href="#i-lock"/></svg>Passwords — you sign in with a one-time code</li><li><svg aria-hidden="true"><use href="#i-lock"/></svg>Card or bank details</li><li><svg aria-hidden="true"><use href="#i-lock"/></svg>ID numbers or home addresses</li><li><svg aria-hidden="true"><use href="#i-lock"/></svg>Your design files</li></ul>
+            <ul class="ticks no"><li><svg aria-hidden="true"><use href="#i-lock"/></svg>Your password in readable form — only a secure hash</li><li><svg aria-hidden="true"><use href="#i-lock"/></svg>Card or bank details</li><li><svg aria-hidden="true"><use href="#i-lock"/></svg>ID numbers or home addresses</li><li><svg aria-hidden="true"><use href="#i-lock"/></svg>Your design files</li></ul>
           </div>
         </aside>
       </div>`);

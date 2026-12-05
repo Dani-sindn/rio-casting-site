@@ -33,7 +33,7 @@ Todo está en `config.js`: dirección, teléfono, email y el feed de precios.
 3. (Se eliminaron la franja de datos y la marquesina; esa info se repite más abajo.)
 4. Our Advantage (antes "Capabilities"): 4 cards con íconos propios y hover (Metal Casting, CAD Design + 3D Printing, Laser Scanning & Engraving, Finishing). Cada card muestra un extracto y un enlace "See more" que abre la card completa (subtítulo, textos y "Our Capabilities") en un modal (`<dialog>`, se cierra con la X, Esc o tocando fuera).
 5. Material library ("We can cast any precious & non-precious metal."): datos del Excel del cliente "Metals and Non Metals". 15 metales en dos grupos: Precious (Karat Gold, Fine Gold, Sterling Silver, Fine Silver, Palladium) y Non-precious (Silver Color, Brass, Bronze, Steel, White Metal, Aluminum, Copper, Cobalt, Thay Gold, Gunmetal). Cada ficha muestra "Fascinating facts", los kilates o la aleación, los colores y el precio spot cuando aplica. Thay Gold (con Y, es una creación del cliente) lleva la nomenclatura "CuZn (base) 1997". Los datos están en `METALS` dentro de `main.js`.
-6. Metal desk: gráficas en vivo de Kitco (en móvil se deslizan de lado), oro por kilate y estimador de metal (cera → metal → valor) como valores de referencia.
+6. Metal desk: gráficas en vivo de Kitco (en móvil se deslizan de lado), oro por kilate y una tarjeta de **Calculators** que abre cada calculadora en un modal: Casting weight (cera, resina o metal → metal, con su valor), Gold scrap value (valor de fundición del oro por peso y kilate), Karat alloying (cuánta aleación u oro fino agregar para bajar o subir el kilate) y Fahrenheit / Celsius (con puntos de fusión). Usan densidades aproximadas y los precios de referencia; los datos están en `MATS`, `KARAT_SCRAP`, `KARAT_ALLOY` y `MELTS` dentro de `main.js`.
 7. Cierre (Worldwide · Start a project): una sola sección con el globo animado de rutas desde NYC detrás, el texto de Worldwide, los datos de contacto y un formulario solo de contacto (nombre, empresa, email, teléfono y mensaje opcional). La sección "How it works" se eliminó.
 8. Footer.
 
@@ -43,7 +43,7 @@ No incluye fotos de joyas, por decisión de producto. El hero usa el video propi
 
 El botón "Client login" del header (y del menú móvil) lleva a `portal/`; reemplaza el precio del oro que había antes en el header.
 
-`portal/` es un prototipo navegable con datos de ejemplo (no indexado, no envía ni guarda nada): inicio de sesión con código de un solo uso, resumen con el nombre del cliente, pedidos con línea de tiempo por etapas, cotizaciones y cuenta. Los datos de ejemplo están al principio de `portal/portal.js`. La versión real usará Supabase (acceso por código enviado por email, solo por invitación, y reglas por cliente en la base de datos).
+`portal/` es un prototipo navegable con datos de ejemplo (no indexado, no envía ni guarda nada): inicio de sesión con usuario y contraseña (demo: `maria.torres` / `Demo2026`), resumen con el nombre del cliente, pedidos con línea de tiempo por etapas, cotizaciones y cuenta. Los datos de ejemplo están al principio de `portal/portal.js`. La versión real usará Supabase (usuario y contraseña guardada solo como hash, cuentas creadas por Río por invitación, y reglas por cliente en la base de datos).
 
 ## Por confirmar con el cliente
 

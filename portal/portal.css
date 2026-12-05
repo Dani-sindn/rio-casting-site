@@ -74,6 +74,10 @@ h1,h2,h3,p{margin:0}
 .signin input{height:52px;border-radius:12px;border:1px solid var(--line);background:#fff;padding:0 16px;font-size:16px;width:100%;transition:border-color .2s,box-shadow .2s}
 .signin input:focus{outline:0;border-color:var(--royal);box-shadow:0 0 0 4px rgba(10,43,181,.12)}
 .signin input.code{font:500 26px/1 var(--mono);letter-spacing:.5em;text-align:center;padding-left:.5em}
+.pw{position:relative;display:block}
+.pw input{padding-right:76px}
+.pw__eye{position:absolute;right:8px;top:50%;transform:translateY(-50%);height:36px;padding:0 12px;border:0;border-radius:8px;background:var(--bone);font-size:13px;font-weight:600;color:var(--text);cursor:pointer}
+.pw__eye:hover{background:#E9E5DC}
 .signin__err{min-height:1.3em;color:#C42B30;font-size:14px}
 .signin__alt{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px}
 .signin__safe{display:flex;gap:12px;margin-top:28px;padding-top:22px;border-top:1px solid var(--line);color:var(--muted);font-size:13.5px}

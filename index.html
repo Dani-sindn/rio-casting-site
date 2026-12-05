@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400..700&family=Geist:wght@400..600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <link rel="preload" as="image" href="assets/video/hero-poster.jpg?v=4" />
-<link rel="stylesheet" href="styles.css?v=72" />
+<link rel="stylesheet" href="styles.css?v=74" />
 <script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
@@ -256,29 +256,18 @@
         </table>
       </div>
 
-      <form class="calc" id="calc" onsubmit="return false">
-        <h3>Casting metal estimator</h3>
-        <p class="muted">Weigh your wax or model, choose the metal, and see roughly how much metal it will take — and what that metal is worth today.</p>
-        <div class="seg" role="group" aria-label="I am weighing">
-          <button type="button" class="seg__b is-on" data-mode="wax" aria-pressed="true">Wax / resin model</button>
-          <button type="button" class="seg__b" data-mode="metal" aria-pressed="false">Finished metal</button>
+      <div class="calcs">
+        <h3>Calculators</h3>
+        <p class="muted">Quick estimates for casting and gold work, with today's reference prices. Pick one to open it.</p>
+        <div class="calcs__list">
+          <button class="calcs__opt" type="button" data-calc="cast"><i aria-hidden="true">g</i><span><b>Casting weight</b><small>Wax or model to metal, and what that metal is worth</small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <button class="calcs__opt" type="button" data-calc="scrap"><i aria-hidden="true">$</i><span><b>Gold scrap value</b><small>Melt value of your gold by weight and karat</small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <button class="calcs__opt" type="button" data-calc="karat"><i aria-hidden="true">K</i><span><b>Karat alloying</b><small>Raise or lower the karat of your gold</small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <button class="calcs__opt" type="button" data-calc="temp"><i aria-hidden="true">°</i><span><b>Fahrenheit / Celsius</b><small>Convert temperatures, with metal melting points</small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
         </div>
-        <div class="calc__row">
-          <label>Metal
-            <select id="calcAlloy"></select>
-          </label>
-          <label><span id="calcWLabel">Wax weight</span>
-            <span class="field"><input id="calcW" type="number" inputmode="decimal" min="0" step="0.01" value="2.5" /><em>g</em></span>
-          </label>
-        </div>
-        <div class="calc__out">
-          <div><span>Estimated metal weight</span><b id="calcMetalW">—</b></div>
-          <div><span>Estimated metal value</span><b id="calcValue" class="hot">—</b></div>
-        </div>
-        <p class="fine" id="calcNote">Approximate. Wax-to-metal ratios vary with alloy and wax type, and sprues add weight. Labor, casting and finishing are quoted separately.</p>
-      </form>
+      </div>
     </div>
-    <p class="fine market__src">Live charts by Kitco Metals Inc. (kitco.com), in USD per troy ounce, refreshed every minute while this page is open. The karat table, estimator and other prices on this site are reference values calculated from a public spot feed and may differ slightly from Kitco. Your quotation confirms final pricing.</p>
+    <p class="fine market__src">Live charts by Kitco Metals Inc. (kitco.com), in USD per troy ounce, refreshed every minute while this page is open. The karat table, calculators and other prices on this site are reference values calculated from a public spot feed and may differ slightly from Kitco. Your quotation confirms final pricing.</p>
   </div>
 </section>
 
@@ -328,6 +317,57 @@
 
 </main>
 
+<dialog class="capd calcd" id="calcDialog" aria-labelledby="calcDialogTitle">
+  <button class="capd__x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div class="capd__in">
+    <p class="calcd__k">Calculator</p>
+    <h3 id="calcDialogTitle">Calculator</h3>
+
+    <form class="cx" data-panel="cast" hidden onsubmit="return false">
+      <p class="cx__lead">How much metal your wax, resin or metal model will take to cast in another metal.</p>
+      <div class="cx__row">
+        <label>Model weight<span class="cx__w"><input name="w" type="number" inputmode="decimal" min="0" step="any" value="2.5" /><select name="u" data-units></select></span></label>
+        <label>Model is made of<select name="from" data-mats="from"></select></label>
+      </div>
+      <label>Cast it in<select name="to" data-mats="to"></select></label>
+      <div class="cx__out"><div><span>Metal needed</span><b data-o="metal">—</b></div><div><span>Metal value today</span><b class="hot" data-o="value">—</b></div></div>
+      <p class="fine">Estimate based on specific gravity. Sprues and buttons add weight. Labor, casting and finishing are quoted separately.</p>
+    </form>
+
+    <form class="cx" data-panel="scrap" hidden onsubmit="return false">
+      <p class="cx__lead">The value of the pure gold in your scrap, at today's reference price.</p>
+      <div class="cx__row">
+        <label>Weight<span class="cx__w"><input name="w" type="number" inputmode="decimal" min="0" step="any" value="10" /><select name="u" data-units></select></span></label>
+        <label>Karat<select name="k" data-karats="scrap"></select></label>
+      </div>
+      <label>Gold price (USD / troy oz)<input name="price" type="number" inputmode="decimal" min="0" step="any" /></label>
+      <div class="cx__out"><div><span>Pure gold content</span><b data-o="pure">—</b></div><div><span>Melt value</span><b class="hot" data-o="value">—</b></div></div>
+      <p class="fine">Melt value of the fine gold only, before refining charges. The price starts at today's reference spot and can be changed.</p>
+    </form>
+
+    <form class="cx" data-panel="karat" hidden onsubmit="return false">
+      <p class="cx__lead">How much alloy or fine gold to add to take your gold to another karat.</p>
+      <div class="cx__row">
+        <label>Gold you have<span class="cx__w"><input name="w" type="number" inputmode="decimal" min="0" step="any" value="10" /><select name="u" data-units></select></span></label>
+        <label>Its karat<select name="from" data-karats="alloy"></select></label>
+      </div>
+      <label>Karat you want<select name="to" data-karats="alloy"></select></label>
+      <div class="cx__result" data-o="mix">—</div>
+      <p class="fine">Calculated by fine-gold content. Lowering the karat adds alloy; raising it adds 24K fine gold.</p>
+    </form>
+
+    <form class="cx" data-panel="temp" hidden onsubmit="return false">
+      <p class="cx__lead">Type in either box to convert.</p>
+      <div class="cx__row">
+        <label>Fahrenheit (°F)<input name="f" type="number" inputmode="decimal" step="any" value="1948" /></label>
+        <label>Celsius (°C)<input name="c" type="number" inputmode="decimal" step="any" /></label>
+      </div>
+      <p class="cx__sub">Melting points</p>
+      <ul class="cx__melt" data-o="melt"></ul>
+    </form>
+  </div>
+</dialog>
+
 <dialog class="capd" id="capDialog" aria-labelledby="capDialogTitle">
   <button class="capd__x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div class="capd__in"><div class="capd__body" id="capDialogBody"></div></div>
@@ -347,6 +387,6 @@
 </footer>
 
 <script src="config.js?v=67" defer></script>
-<script src="main.js?v=71" defer></script>
+<script src="main.js?v=73" defer></script>
 </body>
 </html>
