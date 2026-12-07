@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex" />
+<title>Place your order · Wireframe · Río Casting</title>
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400..700&family=Geist:wght@400..600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="order.css?v=1" />
+</head>
+<body>
+
+<!-- Review bar: lives outside the tablet, only for review sessions -->
+<header class="rv">
+  <div class="rv__id">
+    <b>Place your order</b>
+    <span class="rv__tag">Wireframe · v0.1</span>
+  </div>
+  <label class="rv__jump">
+    <span class="sr">Go to screen</span>
+    <select id="jump"></select>
+  </label>
+  <div class="rv__ctl">
+    <div class="seg" role="group" aria-label="Orientation" data-only="framed">
+      <button type="button" data-orient="landscape" aria-pressed="true">Landscape</button>
+      <button type="button" data-orient="portrait" aria-pressed="false">Portrait</button>
+    </div>
+    <div class="seg" role="group" aria-label="View">
+      <button type="button" data-mode="wire" aria-pressed="true">Wireframe</button>
+      <button type="button" data-mode="skel" aria-pressed="false">Skeleton</button>
+    </div>
+    <button type="button" class="rv__notes" id="notesBtn" aria-pressed="true">Notes <span id="notesCount">0</span></button>
+  </div>
+</header>
+<p class="rv__notice">
+  <b>Low-fidelity wireframe.</b> We are defining the flow, the structure and the sizes for tablet first.
+  Color, photography and final styling come next, using the Río Casting website's own elements.
+  The client's PDF is a reference; open questions are marked as notes.
+</p>
+
+<main class="stage" id="stage">
+  <div class="device" id="device">
+    <div class="app" id="app">
+
+      <!-- App header -->
+      <div class="ah">
+        <a class="ah__brand" href="#welcome" aria-label="Río Casting, start">
+          <img src="../assets/rio-logo.svg" alt="Río Casting" width="132" height="34" />
+        </a>
+        <span class="ah__ctx" id="ctx" hidden></span>
+        <div class="ah__user" id="user" hidden>
+          <span class="ah__avatar" aria-hidden="true">MT</span>
+          <span class="t">María Torres</span>
+          <button type="button" class="btn btn--ghost btn--sm" data-go="welcome" data-act="exit">Exit</button>
+        </div>
+      </div>
+
+      <!-- Configure stepper (order path) -->
+      <ol class="steps" id="steps" hidden>
+        <li data-step="mold"><span>Mold</span></li>
+        <li data-step="qty"><span>Quantity</span></li>
+        <li data-step="metal"><span>Metal</span></li>
+        <li data-step="piece"><span>Piece</span></li>
+        <li data-step="review"><span>Review</span></li>
+      </ol>
+
+      <div class="screens">
+
+        <!-- 01 Welcome -->
+        <section class="scr scr--welcome" data-screen="welcome" data-title="01 · Welcome">
+          <div class="ph ph--hero" data-note="2"><span>Hero image · molten metal</span></div>
+          <div class="welcome__body">
+            <h1 class="h1">Place your order</h1>
+            <div class="choice2">
+              <button type="button" class="tile tile--primary" data-go="signin">
+                <span class="tile__k">Already a member?</span>
+                <span class="tile__t">Sign in</span>
+              </button>
+              <button type="button" class="tile" data-go="next-guest" data-note="1">
+                <span class="tile__k">Not a member</span>
+                <span class="tile__t">Continue as guest</span>
+              </button>
+            </div>
+            <p class="small">Forgot your password? <button type="button" class="link" data-go="next-forgot">Reset it</button></p>
+          </div>
+        </section>
+
+        <!-- 02 Sign in -->
+        <section class="scr scr--center" data-screen="signin" data-title="02 · Sign in">
+          <div class="panel panel--narrow">
+            <h1 class="h2">Sign in</h1>
+            <p class="lead" data-note="1">Use the same username and password as Client login on the website.</p>
+            <form class="form" id="signinForm" autocomplete="off" novalidate>
+              <label class="field"><span class="lbl">Username</span><input name="u" type="text" value="maria.torres" autocapitalize="none" /></label>
+              <label class="field"><span class="lbl">Password</span><input name="p" type="password" value="Demo2026" /></label>
+              <button type="submit" class="btn btn--primary btn--block">Sign in</button>
+            </form>
+            <p class="small"><button type="button" class="link" data-go="next-forgot" data-note="2">Forgot your password?</button></p>
+          </div>
+          <div class="foot foot--left"><button type="button" class="btn btn--ghost" data-go="welcome">Back</button></div>
+        </section>
+
+        <!-- 03 Hub -->
+        <section class="scr" data-screen="hub" data-title="03 · Start">
+          <div class="pad">
+            <p class="eyebrow">Welcome back</p>
+            <h1 class="h2">What would you like to do, María?</h1>
+            <div class="hub">
+              <button type="button" class="tile tile--lg tile--primary" data-go="source" data-act="new-order">
+                <span class="ico ico--lg" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M10 6h20l8 8v28H10z"/><path d="M30 6v8h8M17 24h14M17 31h14M17 17h6"/></svg></span>
+                <span class="tile__t">Create an order</span>
+                <span class="tile__k">Cast from your mold, wax or CAD file</span>
+              </button>
+              <button type="button" class="tile tile--lg" data-go="next-quote" data-note="1">
+                <span class="ico ico--lg" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="10" y="6" width="28" height="36" rx="3"/><path d="M16 14h16v7H16zM16 28h4M22 28h4M28 28h4M16 34h4M22 34h4M28 34h4"/></svg></span>
+                <span class="tile__t">Estimate your quote</span>
+                <span class="tile__k">Get a price before you order</span>
+                <span class="badge">Next path</span>
+              </button>
+              <button type="button" class="tile tile--lg tile--soft" data-go="next-creations" data-note="2">
+                <span class="ico ico--lg" aria-hidden="true"><svg viewBox="0 0 48 48"><rect x="7" y="9" width="34" height="30" rx="3"/><path d="M7 17h34M14 25h12M14 31h20"/></svg></span>
+                <span class="tile__t">My creations</span>
+                <span class="tile__k">Your orders and saved quotes</span>
+                <span class="badge">Next path</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 04 Source -->
+        <section class="scr" data-screen="source" data-title="04 · Order from">
+          <div class="pad">
+            <h1 class="h2">Is your order from…</h1>
+            <div class="src">
+              <button type="button" class="tile tile--src tile--primary" data-go="mold">
+                <span class="ico ico--xl" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M8 38h48v16H8z"/><path d="M8 38c0 8 10 8 10 0M46 38c0 8 10 8 10 0"/><path d="M22 38l4-9h12l4 9"/><path d="M14 10h10v8H14zM24 14h8M32 11l6 3-6 3"/></svg></span>
+                <span class="tile__t">Mold</span>
+                <span class="tile__k">A mold we already keep for you</span>
+              </button>
+              <button type="button" class="tile tile--src" data-go="next-wax" data-note="1">
+                <span class="ico ico--xl" aria-hidden="true"><svg viewBox="0 0 64 64"><rect x="10" y="8" width="44" height="48" rx="4"/><path d="M10 20h44M18 14h10M32 20v10M27 30h10l-5 6zM22 48c0-6 4-9 10-9s10 3 10 9z"/></svg></span>
+                <span class="tile__t">Wax</span>
+                <span class="tile__k">Printed or carved wax</span>
+                <span class="badge">Next path</span>
+              </button>
+              <button type="button" class="tile tile--src" data-go="next-cad" data-note="1">
+                <span class="ico ico--xl" aria-hidden="true"><svg viewBox="0 0 64 64"><rect x="6" y="10" width="52" height="36" rx="3"/><path d="M26 54h12M32 46v8M24 22l8-5 8 5v10l-8 5-8-5zM24 22l8 5 8-5M32 27v10"/></svg></span>
+                <span class="tile__t">CAD</span>
+                <span class="tile__k">A 3D file to print and cast</span>
+                <span class="badge">Next path</span>
+              </button>
+            </div>
+          </div>
+          <div class="foot foot--left"><button type="button" class="btn btn--ghost" data-go="hub">Back</button></div>
+        </section>
+
+        <!-- 05 Mold -->
+        <section class="scr" data-screen="mold" data-title="05 · Mold">
+          <div class="pad">
+            <div class="row-between">
+              <h1 class="h2">Do you have a mold?</h1>
+              <div class="seg seg--lg" role="group" aria-label="Mold">
+                <button type="button" aria-pressed="true">Existing mold</button>
+                <button type="button" aria-pressed="false" data-go="next-newmold" data-note="2">New mold</button>
+              </div>
+            </div>
+            <div class="search" data-note="1">
+              <label class="search__f">
+                <span class="sr">Mold number</span>
+                <span class="search__pre">RC-</span>
+                <input id="moldQ" type="text" inputmode="numeric" placeholder="00000" maxlength="5" />
+              </label>
+              <button type="button" class="btn btn--primary btn--icon" id="moldFind" aria-label="Search mold">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+              </button>
+              <button type="button" class="btn btn--ghost" id="moldAll">All my molds</button>
+            </div>
+            <p class="small" id="moldMsg">Showing all your molds.</p>
+            <div class="molds" id="molds" role="listbox" aria-label="Your molds"></div>
+          </div>
+          <div class="foot">
+            <button type="button" class="btn btn--ghost" data-go="source">Back</button>
+            <button type="button" class="btn btn--primary" data-go="qty" data-need="mold">Continue</button>
+          </div>
+        </section>
+
+        <!-- 06 Quantity -->
+        <section class="scr" data-screen="qty" data-title="06 · Quantity">
+          <div class="pad split">
+            <div class="split__a">
+              <div class="moldcard moldcard--lg" id="qtyMold"></div>
+            </div>
+            <div class="split__b">
+              <h1 class="h2">Quantity</h1>
+              <div class="qty">
+                <button type="button" class="btn btn--sq" data-qty="-1" aria-label="One less">−</button>
+                <output class="qty__v" id="qtyV">1</output>
+                <button type="button" class="btn btn--sq" data-qty="1" aria-label="One more">+</button>
+                <div class="seg seg--lg" role="group" aria-label="Unit or set" data-note="1">
+                  <button type="button" data-unit="Unit" aria-pressed="true">Unit</button>
+                  <button type="button" data-unit="Set" aria-pressed="false">Set</button>
+                </div>
+              </div>
+              <div class="keypad" id="qtyPad" data-note="2">
+                <button type="button">1</button><button type="button">2</button><button type="button">3</button>
+                <button type="button">4</button><button type="button">5</button><button type="button">6</button>
+                <button type="button">7</button><button type="button">8</button><button type="button">9</button>
+                <button type="button" data-k="clr">Clear</button><button type="button">0</button><button type="button" data-k="del" aria-label="Delete">⌫</button>
+              </div>
+            </div>
+          </div>
+          <div class="foot">
+            <button type="button" class="btn btn--ghost" data-go="mold">Back</button>
+            <button type="button" class="btn btn--primary" data-go="metal" data-need="qty">Continue</button>
+          </div>
+        </section>
+
+        <!-- 07 Metal -->
+        <section class="scr" data-screen="metal" data-title="07 · Metal">
+          <div class="pad">
+            <h1 class="h2">Metal</h1>
+            <div class="cols3">
+              <fieldset class="col" data-note="3">
+                <legend class="lbl">Metal</legend>
+                <div class="chips chips--col" id="metalList"></div>
+              </fieldset>
+              <fieldset class="col" id="karatCol" data-note="1">
+                <legend class="lbl">Karat</legend>
+                <div class="chips chips--col" id="karatList"></div>
+              </fieldset>
+              <fieldset class="col" id="colorCol" data-note="2">
+                <legend class="lbl">Color</legend>
+                <div class="chips chips--col" id="colorList"></div>
+              </fieldset>
+            </div>
+          </div>
+          <div class="foot">
+            <button type="button" class="btn btn--ghost" data-go="qty">Back</button>
+            <button type="button" class="btn btn--primary" data-go="piece" data-need="metal">Continue</button>
+          </div>
+        </section>
+
+        <!-- 08 Piece -->
+        <section class="scr" data-screen="piece" data-title="08 · Piece">
+          <div class="pad split split--even">
+            <div class="split__a">
+              <h1 class="h2">Description</h1>
+              <div class="chips chips--grid" id="typeList" role="radiogroup" aria-label="Piece type"></div>
+              <div class="sizes" id="sizeBox" hidden data-note="1">
+                <p class="lbl">Ring size · US</p>
+                <div class="chips chips--sizes" id="sizeList" role="radiogroup" aria-label="Ring size"></div>
+              </div>
+            </div>
+            <div class="split__b">
+              <label class="field field--area" data-note="2">
+                <span class="lbl">Specification <em>optional</em></span>
+                <textarea id="spec" rows="7" placeholder="Stone setting, finish, engraving, deadlines…"></textarea>
+              </label>
+            </div>
+          </div>
+          <div class="foot">
+            <button type="button" class="btn btn--ghost" data-go="metal">Back</button>
+            <button type="button" class="btn btn--primary" data-act="add-item" data-need="piece">Add to order</button>
+          </div>
+        </section>
+
+        <!-- 09 Review -->
+        <section class="scr" data-screen="review" data-title="09 · Check your order">
+          <div class="pad">
+            <div class="row-between">
+              <h1 class="h2">Check your order</h1>
+              <span class="small" id="reviewCount"></span>
+            </div>
+            <div class="items" id="items" data-note="1"></div>
+            <button type="button" class="btn btn--dashed btn--block" data-act="add-another">+ Add item</button>
+          </div>
+          <div class="foot">
+            <button type="button" class="btn btn--ghost" data-go="piece">Back</button>
+            <button type="button" class="btn btn--primary" data-act="submit" data-need="items">Submit your order</button>
+          </div>
+        </section>
+
+        <!-- 10 Placed -->
+        <section class="scr scr--center" data-screen="placed" data-title="10 · Order placed">
+          <div class="panel panel--wide placed">
+            <div class="placed__mark" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><path d="M15 24.5l6 6 12-13"/></svg></div>
+            <h1 class="h2">Your order has been placed</h1>
+            <p class="lbl">Your purchase order</p>
+            <p class="po" id="poNum">PO# 0000</p>
+            <p class="lead" data-note="2">A copy was sent to <b>maria@torresfinejewelry.com</b></p>
+            <form class="inline" id="sendForm" novalidate>
+              <label class="field field--row"><span class="lbl">Send to another email</span><input type="email" placeholder="name@company.com" /></label>
+              <button type="submit" class="btn btn--ghost">Send</button>
+            </form>
+            <div class="next" data-note="1">
+              <p class="lbl">What happens next</p>
+              <p>Within 48 hours we will confirm your order and the delivery date.</p>
+            </div>
+            <div class="placed__actions">
+              <button type="button" class="btn btn--ghost" data-go="hub">Done</button>
+              <button type="button" class="btn btn--primary" data-go="source" data-act="new-order">New order</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Next path placeholder -->
+        <section class="scr scr--center" data-screen="next" data-title="Next path">
+          <div class="panel panel--wide nextp">
+            <span class="badge badge--lg">Next path</span>
+            <h1 class="h2" id="nextT"></h1>
+            <p class="lead" id="nextL"></p>
+            <ol class="nextp__list" id="nextList"></ol>
+          </div>
+          <div class="foot foot--left"><button type="button" class="btn btn--ghost" id="nextBack">Back</button></div>
+        </section>
+
+      </div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <aside class="notes" id="notes" aria-label="Notes for this screen">
+    <p class="notes__h"><b id="notesTitle">Notes</b><span>Questions and decisions to close with Río Casting</span></p>
+    <ol class="notes__list" id="notesList"></ol>
+  </aside>
+</main>
+
+<script src="order.js?v=1"></script>
+</body>
+</html>
