@@ -1,7 +1,8 @@
 /* =========================================================================
    Rio Casting — client portal (prototype)
-   Sample data only. In production the same views read from Supabase, where
-   each client can only ever see their own rows (row-level security).
+   Sample data only. In production the same views read from the database,
+   where each client can only ever see their own rows (row-level security).
+   The order and quote flows live in flow.js.
    ========================================================================= */
 (() => {
   "use strict";
@@ -13,7 +14,8 @@
   // Dates are offsets from today, so the prototype always looks current.
   const day = n => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return d; };
   const fmt = (d, o = { month: "short", day: "numeric" }) => d.toLocaleDateString("en-US", o);
-  const usd = v => "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const usd = v => v == null ? "On review" : "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   const STAGES = ["Received", "Quoted", "Approved", "CAD / 3D", "Casting", "Finishing", "Ready / Shipped"];
   const STAGE_COPY = [
@@ -61,6 +63,7 @@
     set(on) { try { on ? sessionStorage.setItem("rio-portal", "1") : sessionStorage.removeItem("rio-portal"); } catch {} }
   };
   let signedIn = session.get();
+  let returnTo = ""; // where to go back after signing in (e.g. a quote in progress)
 
   let toastT = 0;
   const toast = msg => {
@@ -70,6 +73,7 @@
 
   const active = () => ORDERS.filter(o => !o.complete);
   const pendingQuotes = () => QUOTES.filter(q => q.status === "pending");
+  const stamp = () => String(Date.now()).slice(-4);
   const stagePill = o => o.complete ? `<span class="pill pill--done">Delivered</span>`
     : o.stage === 1 ? `<span class="pill pill--wait">Awaiting approval</span>`
     : `<span class="pill pill--live">${STAGES[o.stage]}</span>`;
@@ -81,7 +85,7 @@
   const orderCard = o => `
     <a class="order" href="#/orders/${o.code}">
       <div class="order__h">
-        <div><p class="order__code">${o.code}</p><h3 class="order__piece">${o.piece}</h3><p class="order__meta">${o.metal} · ${o.qty} ${o.qty === 1 ? "piece" : "pieces"}</p></div>
+        <div><p class="order__code">${o.code}</p><h3 class="order__piece">${esc(o.piece)}</h3><p class="order__meta">${esc(o.metal)} · ${o.qty} ${o.qty === 1 ? "piece" : "pieces"}</p></div>
         ${stagePill(o)}
       </div>
       ${bar(o)}
@@ -106,16 +110,39 @@
         <section class="auth__brand">
           <a class="brand" href="../"><svg aria-hidden="true"><use href="#logo"/></svg><span><b>RÍO CASTING</b><small>Creation without limits</small></span></a>
           <div>
-            <h1>Your pieces, <em>tracked.</em></h1>
-            <p>Follow every order from wax to metal — status, timelines and quotes in one place.</p>
+            <h1>Order, quote, <em>track.</em></h1>
+            <p>Place an order from your mold, wax or CAD file, estimate a quote with today's metal prices, and follow every piece to the finish.</p>
           </div>
-          <ul class="auth__perks"><li>Live status for every order</li><li>Estimated ready dates</li><li>Your quotes, all in one list</li></ul>
+          <ul class="auth__perks"><li>Orders from mold, wax or CAD</li><li>Quotes at today's metal prices</li><li>Live status for every piece</li></ul>
         </section>
         <section class="auth__side">
           <div class="signin" id="signin"></div>
         </section>
       </div>`;
-    stepLogin();
+    returnTo && returnTo.startsWith("#/quote") ? stepLogin() : stepChoose();
+  }
+
+  // First question: are you a client already?
+  function stepChoose() {
+    const box = $("#signin");
+    box.innerHTML = `
+      <p class="eyebrow">Client portal</p>
+      <h2>Welcome to Río</h2>
+      <p class="signin__lead">Are you already a Río Casting client?</p>
+      <div class="pick">
+        <button class="pick__o pick__o--main" type="button" id="isMember">
+          <span class="pick__ic"><svg aria-hidden="true"><use href="#i-user"/></svg></span>
+          <span><b>Already a member?</b><small>Sign in to order and see your molds, orders and quotes.</small></span>
+          <svg class="pick__go" aria-hidden="true"><use href="#i-arrow"/></svg>
+        </button>
+        <a class="pick__o" href="#/request">
+          <span class="pick__ic"><svg aria-hidden="true"><use href="#i-plus"/></svg></span>
+          <span><b>Not a member yet</b><small>Ask for an account, or estimate a quote as a guest.</small></span>
+          <svg class="pick__go" aria-hidden="true"><use href="#i-arrow"/></svg>
+        </a>
+      </div>
+      <div class="signin__safe"><svg aria-hidden="true"><use href="#i-lock"/></svg><span>Accounts are created by Río Casting for each client.</span></div>`;
+    $("#isMember").addEventListener("click", stepLogin);
   }
 
   // Prototype credentials. In the live portal Río creates each account and the
@@ -125,7 +152,7 @@
   function stepLogin() {
     const box = $("#signin");
     box.innerHTML = `
-      <p class="eyebrow">Client portal</p>
+      <button class="back" type="button" id="toChoose"><svg aria-hidden="true"><use href="#i-back"/></svg>Back</button>
       <h2>Sign in</h2>
       <p class="signin__lead">Use the username and password Río Casting set up for your account.</p>
       <form id="fLogin" novalidate>
@@ -138,8 +165,9 @@
         <button class="btn btn--molten btn--block" type="submit">Sign in <svg aria-hidden="true"><use href="#i-arrow"/></svg></button>
       </form>
       <div class="signin__alt" style="margin-top:18px"><button class="link" type="button" id="forgot">Forgot your password?</button></div>
-      <div class="signin__safe"><svg aria-hidden="true"><use href="#i-lock"/></svg><span>Access is by invitation only. Not a client yet? <a class="link" href="../#start">Start a project</a>.</span></div>`;
+      <div class="signin__safe"><svg aria-hidden="true"><use href="#i-lock"/></svg><span>Not a client yet? <a class="link" href="#/request">Ask for an account</a> or <a class="link" href="#/quote/new">estimate a quote as a guest</a>.</span></div>`;
     const user = $("#user"), pass = $("#pass"), eye = $("#eye");
+    $("#toChoose").addEventListener("click", stepChoose);
     user.focus();
     eye.addEventListener("click", () => {
       const show = pass.type === "password";
@@ -157,8 +185,48 @@
         pass.value = ""; pass.focus(); return;
       }
       signedIn = true; session.set(true);
-      location.hash = "#/overview";
+      const to = returnTo || "#/home"; returnTo = "";
+      location.hash = to;
     });
+  }
+
+  // Not a member: no online sign-up until email runs on the official domain.
+  function viewRequest() {
+    document.title = "Ask for an account — Rio Casting Client Portal";
+    viewSignIn();
+    $("#signin").innerHTML = `
+      <a class="back" href="#/signin"><svg aria-hidden="true"><use href="#i-back"/></svg>Back</a>
+      <h2>Not a member yet</h2>
+      <p class="signin__lead">Río Casting sets up each client account. Call or write to us and we'll create yours.</p>
+      <div class="contact contact--big">
+        <a href="tel:+1${CONTACT.phone.replace(/\D/g, "")}"><svg aria-hidden="true"><use href="#i-phone"/></svg>${CONTACT.phone}</a>
+        <a href="mailto:${CONTACT.email}?subject=${encodeURIComponent("Client portal account")}"><svg aria-hidden="true"><use href="#i-mail"/></svg>${CONTACT.email}</a>
+      </div>
+      <div class="or"><span>or</span></div>
+      <a class="btn btn--molten btn--block" href="#/quote/new">Estimate a quote as a guest <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <p class="signin__note">Online sign-up opens with the new website address.</p>`;
+  }
+
+  // Public pages (guest quote): just the brand and a way to sign in.
+  function guestShell(inner) {
+    app.innerHTML = `
+      <header class="top">
+        <div class="wrap top__in">
+          <a class="brand" href="../" aria-label="Rio Casting home"><svg aria-hidden="true"><use href="#logo"/></svg><span><b>RÍO CASTING</b><small>Creation without limits</small></span></a>
+          <span class="top__tag">Quote estimate</span>
+          <a class="me__out top__in-r" href="#/signin" id="guestIn">Sign in</a>
+        </div>
+      </header>
+      <main id="main"><div class="wrap">${inner}</div></main>`;
+    $("#guestIn").addEventListener("click", () => { returnTo = location.hash; });
+  }
+
+  // Page used by the flows: the portal shell when signed in, the guest shell otherwise.
+  function page(inner, o = {}) {
+    document.body.classList.toggle("is-flow", !!o.flow);
+    document.title = `${o.title || "Client portal"} — Rio Casting`;
+    if (signedIn) shell("", inner); else guestShell(inner);
+    const h1 = $("main h1"); if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
   }
 
   function shell(current, inner) {
@@ -168,10 +236,10 @@
     app.innerHTML = `
       <header class="top">
         <div class="wrap top__in">
-          <a class="brand" href="#/overview" aria-label="Rio Casting client portal — overview"><svg aria-hidden="true"><use href="#logo"/></svg><span><b>RÍO CASTING</b><small>Creation without limits</small></span></a>
+          <a class="brand" href="#/home" aria-label="Rio Casting client portal — home"><svg aria-hidden="true"><use href="#logo"/></svg><span><b>RÍO CASTING</b><small>Creation without limits</small></span></a>
           <span class="top__tag">Client portal</span>
           <nav class="tabs" aria-label="Portal">
-            ${tab("overview", "home", "Overview")}
+            ${tab("home", "home", "Home")}
             ${tab("orders", "box", "Orders")}
             ${tab("quotes", "doc", "Quotes", pq ? `<span class="badge" aria-label="${pq} pending">${pq}</span>` : "")}
             ${tab("account", "user", "Account")}
@@ -184,24 +252,36 @@
         </div>
       </header>
       <main id="main"><div class="wrap">${inner}</div></main>`;
-    $("#signout").addEventListener("click", () => { signedIn = false; session.set(false); location.hash = "#/signin"; toast("You've been signed out."); });
+    $("#signout").addEventListener("click", () => { signedIn = false; session.set(false); returnTo = ""; location.hash = "#/signin"; toast("You've been signed out."); });
     const h1 = $("main h1"); if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
   }
 
   function viewOverview() {
-    document.title = "Overview — Rio Casting Client Portal";
+    document.title = "Home — Rio Casting Client Portal";
     const act = active(), pq = pendingQuotes();
     const next = act.filter(o => o.eta != null).sort((a, b) => a.eta - b.eta)[0];
     const feed = ORDERS.flatMap(o => o.dates.map((d, i) => ({ o, i, d })))
       .sort((a, b) => b.d - a.d).slice(0, 5)
       .map(({ o, i, d }) => `<li><span><b>${o.code}</b> · ${STAGES[i]}<small>${fmt(day(d), { weekday: "short", month: "short", day: "numeric" })}</small></span></li>`).join("");
-    shell("overview", `
+    shell("home", `
       <div class="page-h">
         <div>
           <p class="eyebrow">${fmt(new Date(), { weekday: "long", month: "long", day: "numeric" })}</p>
           <h1>${greeting()}, ${CLIENT.first}.</h1>
-          <p>${CLIENT.company} · Client since ${CLIENT.since}</p>
+          <p>What would you like to do today?</p>
         </div>
+      </div>
+      <div class="start">
+        <a class="start__o start__o--main" href="#/order/new">
+          <span class="start__ic"><svg aria-hidden="true"><use href="#i-cast"/></svg></span>
+          <span class="start__t"><b>Create an order</b><small>From your mold, wax or CAD file</small></span>
+          <span class="start__go"><svg aria-hidden="true"><use href="#i-arrow"/></svg></span>
+        </a>
+        <a class="start__o" href="#/quote/new">
+          <span class="start__ic"><svg aria-hidden="true"><use href="#i-c-weight"/></svg></span>
+          <span class="start__t"><b>Estimate your quote</b><small>Metal and weight at today's prices</small></span>
+          <span class="start__go"><svg aria-hidden="true"><use href="#i-arrow"/></svg></span>
+        </a>
       </div>
       <div class="stats">
         <div class="stat"><span>Active orders</span><b>${act.length}</b><small>In the workshop now</small></div>
@@ -257,11 +337,11 @@
     shell("orders", `
       <a class="back" href="#/orders"><svg aria-hidden="true"><use href="#i-back"/></svg>All orders</a>
       <div class="page-h">
-        <div><p class="eyebrow">${o.code}</p><h1>${o.piece}</h1></div>
+        <div><p class="eyebrow">${o.code}${o.po ? " · PO# " + o.po : ""}</p><h1>${esc(o.piece)}</h1></div>
         ${stagePill(o)}
       </div>
       <div class="facts">
-        <div><span>Metal</span><b>${o.metal}</b></div>
+        <div><span>Metal</span><b>${esc(o.metal)}</b></div>
         <div><span>Quantity</span><b>${o.qty} ${o.qty === 1 ? "piece" : "pieces"}</b></div>
         <div><span>Received</span><b>${fmt(day(o.dates[0]), { month: "long", day: "numeric" })}</b></div>
         <div><span>${o.complete ? "Delivered" : "Estimated ready"}</span><b>${o.eta == null ? "On approval" : fmt(day(o.eta), { month: "long", day: "numeric" })}</b></div>
@@ -277,18 +357,20 @@
 
   function viewQuotes() {
     document.title = "Quotes — Rio Casting Client Portal";
-    const pill = s => s === "pending" ? `<span class="pill pill--wait">Awaiting you</span>` : s === "approved" ? `<span class="pill pill--done">Approved</span>` : `<span class="pill pill--off">Expired</span>`;
+    const pill = s => s === "pending" ? `<span class="pill pill--wait">Awaiting you</span>` : s === "approved" ? `<span class="pill pill--done">Approved</span>`
+      : s === "estimate" ? `<span class="pill pill--live">Saved estimate</span>` : `<span class="pill pill--off">Expired</span>`;
     shell("quotes", `
       <div class="page-h"><div><p class="eyebrow">Quotes</p><h1>Your quotes</h1><p>Prices include metal, casting and finishing as described in each quote.</p></div></div>
       <div class="qlist">${QUOTES.map(q => `
         <article class="quote${q.status === "pending" ? " is-pending" : ""}">
-          <div class="quote__piece"><b>${q.piece}</b><span>${q.code}${q.order ? " · " + q.order : ""}</span></div>
+          <div class="quote__piece"><b>${esc(q.piece)}</b><span>${q.code}${q.order ? " · " + q.order : ""}</span></div>
           <dl><dt>Amount</dt><dd>${usd(q.amount)}</dd></dl>
-          <dl><dt>${q.status === "pending" ? "Valid until" : q.status === "expired" ? "Expired" : "Issued"}</dt><dd>${fmt(day(q.status === "approved" ? q.issued : q.valid))}</dd></dl>
+          <dl><dt>${q.status === "pending" ? "Valid until" : q.status === "expired" ? "Expired" : q.status === "estimate" ? "Saved" : "Issued"}</dt><dd>${fmt(day(q.status === "approved" || q.status === "estimate" ? q.issued : q.valid))}</dd></dl>
           <dl><dt>Status</dt><dd>${pill(q.status)}</dd></dl>
           <div class="quote__act">${q.status === "pending"
             ? `<button class="btn btn--molten btn--sm" type="button" data-approve="${q.code}">Approve</button><a class="btn btn--line btn--sm" href="mailto:${CONTACT.email}?subject=${encodeURIComponent("Question about " + q.code)}">Ask</a>`
-            : q.order ? `<a class="btn btn--line btn--sm" href="#/orders/${q.order}">View order</a>` : ""}</div>
+            : q.order ? `<a class="btn btn--line btn--sm" href="#/orders/${q.order}">View order</a>`
+            : q.status === "estimate" ? `<a class="btn btn--line btn--sm" href="#/order/new">Order it</a>` : ""}</div>
         </article>`).join("")}</div>`);
     $$("[data-approve]").forEach(b => b.addEventListener("click", () => {
       const q = QUOTES.find(x => x.code === b.dataset.approve);
@@ -332,16 +414,51 @@
     $$("[data-proto]").forEach(b => b.addEventListener("click", () => toast(b.dataset.proto)));
   }
 
+  /* ------------------------------------------------------------------ flows */
+  // New orders and quotes from flow.js land in the same lists as the sample data.
+  const flow = window.RioFlow({
+    $, $$, esc, toast, page,
+    signedIn: () => signedIn,
+    requireSignIn(back) { returnTo = back || ""; location.hash = "#/signin"; },
+    addOrder(items) {
+      const po = `${new Date().getFullYear()}-${stamp()}`;
+      let n = Math.max(...ORDERS.map(o => Number(o.code.slice(-4))));
+      items.forEach(it => ORDERS.unshift({
+        code: `RC-${new Date().getFullYear()}-${String(++n).padStart(4, "0")}`, po,
+        piece: it.name + (it.piece ? ` — ${it.piece}` : ""), metal: it.metal, qty: it.qty, stage: 0,
+        dates: [0], eta: null, quote: null, notes: { 0: `Placed online with PO# ${po}. We'll confirm price and date within 48 hours.` }
+      }));
+      return po;
+    },
+    addQuote(items, total) {
+      let n = Math.max(...QUOTES.map(q => Number(q.code.slice(-4))));
+      const code = `Q-${new Date().getFullYear()}-${String(++n).padStart(4, "0")}`;
+      const first = items[0];
+      QUOTES.unshift({ code, order: null, piece: `${first.name} ×${first.qty}${items.length > 1 ? ` + ${items.length - 1} more` : ""}`,
+        metal: first.metal, amount: total, issued: 0, valid: 14, status: "estimate" });
+      return code;
+    }
+  });
+  window.RIO_PRICES.start();
+
   /* ----------------------------------------------------------------- router */
+  const PUBLIC = ["signin", "request", "quote"];
   function route() {
     const [, page = "", id] = location.hash.split("/");
-    if (!signedIn) { if (page !== "signin") history.replaceState(null, "", "#/signin"); viewSignIn(); scrollTo(0, 0); return; }
-    if (page === "signin" || !page) { history.replaceState(null, "", "#/overview"); viewOverview(); }
+    document.body.classList.remove("is-flow");
+    if (!signedIn && !PUBLIC.includes(page)) {
+      if (page === "order") returnTo = location.hash;
+      history.replaceState(null, "", "#/signin"); viewSignIn(); scrollTo(0, 0); return;
+    }
+    if (page === "request") viewRequest();
+    else if (page === "signin" && !signedIn) viewSignIn();
+    else if (page === "order" || page === "quote") flow.render(page, id);
+    else if (page === "signin" || !page || page === "overview") { history.replaceState(null, "", "#/home"); viewOverview(); }
     else if (page === "orders" && id) viewOrder(decodeURIComponent(id));
     else if (page === "orders") viewOrders();
     else if (page === "quotes") viewQuotes();
     else if (page === "account") viewAccount();
-    else viewOverview();
+    else { history.replaceState(null, "", "#/home"); viewOverview(); }
     scrollTo(0, 0);
   }
   addEventListener("hashchange", route);

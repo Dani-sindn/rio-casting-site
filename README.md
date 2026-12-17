@@ -1,8 +1,28 @@
 # Rio Casting — sitio web
 
-> **Versiones:** la raíz es la versión vigente (v3): el logo como pieza 3D girada sobre una pared, con marco de bronce gastado y bisel, y el interior con la forma exacta del logo, que se llena de metal fundido por una entrada arriba del palo de la R. `v2/` guarda el hero anterior (logo oscuro con la barra que se llena) y `v1/` la primera propuesta; ambas como referencia, no indexadas. `v3/` solo redirige a la raíz.
+> Versiones anteriores (v1, v2, el wireframe de pedidos) se quitaron del sitio; siguen en el historial de git.
 
-Landing en inglés para Rio Casting (casting de metales en Nueva York para clientes en todo el mundo). Es un sitio estático, sin build: `index.html`, `styles.css`, `main.js` y `config.js`.
+Landing en inglés para Rio Casting (casting de metales en Nueva York para clientes en todo el mundo). Es un sitio estático, sin build. Todas las rutas son relativas, así que funciona igual en GitHub Pages y en el dominio propio.
+
+## Estructura
+
+```
+index.html                 Landing
+assets/css/site.css        Estilos de la landing
+assets/js/config.js        Datos del negocio y fuente de precios (lo único que se edita a mano)
+assets/js/catalog.js       Librería de metales, kilates, colores y densidades (compartida)
+assets/js/prices.js        Precios de referencia del día, con caché en el navegador (compartida)
+assets/js/site.js          Interacciones de la landing
+assets/brand/              Logo y símbolo en vector (fondo claro y oscuro)
+assets/video/              Video del hero y su póster
+assets/favicon.svg
+portal/index.html          Portal de clientes (íconos y carga de scripts)
+portal/portal.css          Estilos del portal y de los flujos (tablet primero)
+portal/portal.js           Login, inicio, pedidos, cotizaciones y cuenta
+portal/flow.js             Flujos de orden y cotización
+```
+
+Los videos fuente (pesados) viven fuera del repo, en `../_video-sources/`.
 
 ## Marca
 
@@ -20,7 +40,7 @@ Abrir http://localhost:4180. Se necesita un servidor (no `file://`) para que car
 
 ## Editar datos del negocio
 
-Todo está en `config.js`: dirección, teléfono, email y el feed de precios.
+Todo está en `assets/js/config.js`: dirección, teléfono, email y el feed de precios.
 
 - **Formulario:** por ahora no envía nada; al pulsar "Send request" muestra una nota con el teléfono y el email. El envío real queda para la siguiente entrega.
 - **Precios en vivo (Kitco):** el Metal desk muestra las gráficas oficiales de 24 h de Kitco (oro, plata, platino, paladio), que Kitco ofrece gratis como imágenes en kitconet.com/price con la condición de enlazar a `www.kitco.com/connecting.html`. Kitco no ofrece los números como datos (no hay API pública); para eso haría falta una licencia de datos con Kitco. El sitio recarga las imágenes cada minuto.
@@ -28,12 +48,12 @@ Todo está en `config.js`: dirección, teléfono, email y el feed de precios.
 
 ## Secciones
 
-1. Hero: video del vertido sobre el molde de la R ("Rio casting header 3", 8 s: molde vacío → vertido → R llena), a la derecha del texto en escritorio y arriba en móvil, siempre con la R completa a la vista. Se recortaron las franjas negras laterales; sus bordes se funden con el fondo y, como cuenta una historia, se desvanece en el último segundo antes de volver a empezar. Se sirve en 1600 px (1,5 MB) o 960 px en móvil (0,5 MB), sin audio y con imagen de póster (la R llena) mientras carga. El hero queda fijo y el resto de la página sube encima como una cortina.
+1. Hero: botón principal **Estimate your quote** (lleva al flujo de cotización del portal) y secundario **Today's metal prices**. Video del vertido sobre el molde de la R ("Rio casting header 3", 8 s: molde vacío → vertido → R llena), a la derecha del texto en escritorio y arriba en móvil, siempre con la R completa a la vista. Se recortaron las franjas negras laterales; sus bordes se funden con el fondo y, como cuenta una historia, se desvanece en el último segundo antes de volver a empezar. Se sirve en 1600 px (1,5 MB) o 960 px en móvil (0,5 MB), sin audio y con imagen de póster (la R llena) mientras carga. El hero queda fijo y el resto de la página sube encima como una cortina.
 2. The Rio Standard (antes "Our principle"): texto grande y de peso que se revela palabra por palabra con el scroll; al lado, la joya en línea SVG cambia de forma y de metal en un loop propio (sin etiquetas).
 3. (Se eliminaron la franja de datos y la marquesina; esa info se repite más abajo.)
 4. Our Advantage (antes "Capabilities"): 4 cards con íconos propios y hover (Metal Casting, CAD Design + 3D Printing, Laser Scanning & Engraving, Finishing). Cada card muestra un extracto y un enlace "See more" que abre la card completa (subtítulo, textos y "Our Capabilities") en un modal (`<dialog>`, se cierra con la X, Esc o tocando fuera).
-5. Material library ("We can cast any precious & non-precious metal."): datos del Excel del cliente "Metals and Non Metals". 15 metales en dos grupos: Precious (Karat Gold, Fine Gold, Sterling Silver, Fine Silver, Palladium) y Non-precious (Silver Color, Brass, Bronze, Steel, White Metal, Aluminum, Copper, Cobalt, Thay Gold, Gunmetal). Cada ficha muestra "Fascinating facts", los kilates o la aleación, los colores y el precio spot cuando aplica. Thay Gold (con Y, es una creación del cliente) lleva la nomenclatura "CuZn (base) 1997". Los datos están en `METALS` dentro de `main.js`.
-6. Metal desk: gráficas en vivo de Kitco (en móvil se deslizan de lado), oro por kilate y una tarjeta de **Calculators** que abre cada calculadora en un modal: Casting weight (cera, resina o metal → metal, con su valor), Gold scrap value (valor de fundición del oro por peso y kilate), Karat alloying (cuánta aleación u oro fino agregar para bajar o subir el kilate) y Fahrenheit / Celsius (con puntos de fusión). Usan densidades aproximadas y los precios de referencia; los datos están en `MATS`, `KARAT_SCRAP`, `KARAT_ALLOY` y `MELTS` dentro de `main.js`.
+5. Material library ("We can cast any precious & non-precious metal."): datos del Excel del cliente "Metals and Non Metals". 15 metales en dos grupos: Precious (Karat Gold, Fine Gold, Sterling Silver, Fine Silver, Palladium) y Non-precious (Silver Color, Brass, Bronze, Steel, White Metal, Aluminum, Copper, Cobalt, Thay Gold, Gunmetal). Cada ficha muestra "Fascinating facts", los kilates o la aleación, los colores y el precio spot cuando aplica. Thay Gold (con Y, es una creación del cliente) lleva la nomenclatura "CuZn (base) 1997". Los datos están en `METALS` dentro de `assets/js/catalog.js`.
+6. Metal desk: gráficas en vivo de Kitco (en móvil se deslizan de lado), oro por kilate y una tarjeta de **Calculators** que abre cada calculadora en un modal: Casting weight (cera, resina o metal → metal, con su valor), Gold scrap value (valor de fundición del oro por peso y kilate), Karat alloying (cuánta aleación u oro fino agregar para bajar o subir el kilate) y Fahrenheit / Celsius (con puntos de fusión). Usan densidades aproximadas y los precios de referencia; los datos están en `MATS`, `KARAT_SCRAP`, `KARAT_ALLOY` y `MELTS` dentro de `assets/js/catalog.js`.
 7. Cierre (Worldwide · Start a project): una sola sección con el globo animado de rutas desde NYC detrás, el texto de Worldwide, los datos de contacto y un formulario solo de contacto (nombre, empresa, email, teléfono y mensaje opcional). La sección "How it works" se eliminó.
 8. Footer.
 
@@ -41,9 +61,30 @@ No incluye fotos de joyas, por decisión de producto. El hero usa el video propi
 
 ## Portal de clientes (prototipo)
 
-El botón "Client login" del header (y del menú móvil) lleva a `portal/`; reemplaza el precio del oro que había antes en el header.
+El botón "Client login" del header lleva a `portal/`. Es un prototipo navegable con datos de ejemplo (no indexado, no envía ni guarda nada; las fotos y archivos que se suben se quedan en la pestaña del navegador).
 
-`portal/` es un prototipo navegable con datos de ejemplo (no indexado, no envía ni guarda nada): inicio de sesión con usuario y contraseña (demo: `maria.torres` / `Demo2026`), resumen con el nombre del cliente, pedidos con línea de tiempo por etapas, cotizaciones y cuenta. Los datos de ejemplo están al principio de `portal/portal.js`. La versión real usará Supabase (usuario y contraseña guardada solo como hash, cuentas creadas por Río por invitación, y reglas por cliente en la base de datos).
+- **Entrada:** primero pregunta si ya es cliente. *Already a member?* → usuario y contraseña (demo: `maria.torres` / `Demo2026`). *Not a member yet* → datos para pedir una cuenta a Río, o cotizar como invitado. El registro en línea queda para cuando el correo funcione en el dominio propio.
+- **Inicio:** dos accesos grandes, **Create an order** y **Estimate your quote**, y debajo el resumen de pedidos y cotizaciones.
+- **Flujo (orden y cotización comparten pasos):** From (Mold · Wax · CAD) → modelo → metal → pieza → cantidad → revisión → confirmación.
+  - *Mold:* molde existente (buscador por nombre o número RC, y "All my molds") o molde nuevo (nombre, foto o tomar foto, peso del modelo maestro opcional).
+  - *Wax:* nombre, foto y peso de la cera. *CAD:* archivo (STL, 3DM, OBJ, STEP), nombre y volumen opcional.
+  - *Metal:* sale de la Material library (mismos 15 metales). Kilate y color según el metal. Al lado, la calculadora de casting weight: peso de metal por pieza y su valor con el precio del día.
+  - *Pieza:* Ring pide talla (US 3–13, medias tallas); el resto, una descripción.
+  - *Cantidad:* por unidades o sets, o **por presupuesto**: con un monto (p. ej. $5,000) calcula cuántas piezas alcanzan con el precio del día.
+  - *Revisión:* cada ítem en una fila con el color de su metal, la imagen subida o el ícono de la pieza, y editar o quitar.
+  - *Confirmación:* PO# (orden) o número de cotización; el pedido aparece en Orders y la cotización en Quotes.
+- **Cotizar sin cuenta:** el flujo de cotización es público. Para guardar o convertir en orden pide iniciar sesión y vuelve a la revisión.
+- Los precios son de metal solamente (densidad × precio de referencia). Casting, mano de obra y acabado los confirma Río.
+
+## Pasar al dominio propio
+
+Cuando el dominio esté comprado y apuntado (no antes):
+
+1. Agregar el archivo `CNAME` con el dominio y configurarlo en GitHub Pages → Custom domain, con HTTPS.
+2. Agregar `<link rel="canonical">` y etiquetas Open Graph con la URL final, `robots.txt` y `sitemap.xml` (el portal sigue con `noindex`).
+3. Correo: enviar las copias de pedidos y cotizaciones, el reseteo de contraseña y el formulario de contacto desde el dominio.
+4. Cuentas reales: base de datos y autenticación con acceso por cliente (cada cliente ve solo sus filas). Hoy todo es de ejemplo y en memoria.
+5. Revisar `assets/js/config.js` (contacto y fuente de precios) y subir las versiones `?v=` de CSS y JS.
 
 ## Por confirmar con el cliente
 
@@ -53,7 +94,7 @@ El botón "Client login" del header (y del menú móvil) lleva a `portal/`; reem
 
 ## Rendimiento
 
-- **Hero (video):** H.264 sin audio, comprimido para web (1,5 MB escritorio / 0,5 MB móvil). Se pausa cuando el hero queda tapado o la pestaña está oculta. Con "reducir movimiento" o ahorro de datos se muestra solo el póster. El hero 3D anterior (WebGL) queda en el historial de git y en `v2/`.
+- **Hero (video):** H.264 sin audio, comprimido para web (1,5 MB escritorio / 0,5 MB móvil). Se pausa cuando el hero queda tapado o la pestaña está oculta. Con "reducir movimiento" o ahorro de datos se muestra solo el póster. El hero 3D anterior (WebGL) queda en el historial de git.
 - **Globo y joya SVG:** 30 fps. La geometría se calcula una sola vez y solo se animan mientras están en pantalla.
 - **Gama baja / ahorro de datos / "reducir movimiento":** las animaciones se muestran como imagen fija.
 - **Scroll:** un único listener agrupado por frame. Se quitaron las animaciones CSS infinitas que repintaban y los `backdrop-filter` sobre el canvas.

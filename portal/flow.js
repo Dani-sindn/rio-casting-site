@@ -1,0 +1,690 @@
+/* =========================================================================
+   Rio Casting — client portal: order and quote flows
+   One step engine for both paths:
+     From (Mold · Wax · CAD) → Model → Metal → Piece → Quantity → Review → Done
+   Metals, karats, colors and densities come from the shared catalog
+   (assets/js/catalog.js); prices from the reference feed (assets/js/prices.js).
+   Prototype: photos and files stay in this browser tab, nothing is uploaded.
+   ========================================================================= */
+window.RioFlow = (api) => {
+  "use strict";
+  const { $, $$, esc, toast } = api;
+  const C = window.RIO_CATALOG;
+  const PR = window.RIO_PRICES;
+
+  /* ------------------------------------------------------------ sample molds */
+  // Wax weight of each mold's model (g). Metal weight = wax volume × metal density.
+  const MOLDS = [
+    { rc: "RC-10231", name: "Solitaire ring", type: "Ring", wax: .35, last: "Oct 2026" },
+    { rc: "RC-10418", name: "Halo engagement ring", type: "Ring", wax: .48, last: "Sep 2026" },
+    { rc: "RC-10502", name: "Oval signet ring", type: "Ring", wax: .92, last: "Nov 2026" },
+    { rc: "RC-10577", name: "Wedding band 4 mm", type: "Ring", wax: .30, last: "Dec 2026" },
+    { rc: "RC-20117", name: "Drop pendant", type: "Pendant", wax: .26, last: "Nov 2026" },
+    { rc: "RC-20140", name: "Initial charm", type: "Charm", wax: .14, last: "Aug 2026" },
+    { rc: "RC-30044", name: "Stud earrings", type: "Earrings", wax: .09, last: "Jul 2026" },
+    { rc: "RC-40210", name: "Cuban link bracelet", type: "Bracelet", wax: 2.4, last: "Jun 2026" }
+  ];
+
+  const STEPS = ["source", "model", "metal", "piece", "qty", "review"];
+  const SOURCES = [
+    { id: "mold", icon: "i-cast", t: "Mold", k: "A mold we keep for you, or a new one" },
+    { id: "wax", icon: "i-wax", t: "Wax", k: "Your printed or carved wax model" },
+    { id: "cad", icon: "i-cad", t: "CAD", k: "A 3D file we print and cast" }
+  ];
+  const slug = s => s.toLowerCase().replace(/[^a-z]+/g, "-").replace(/-$/, "");
+
+  /* ------------------------------------------------------------------ state */
+  const blank = () => ({
+    source: "", kind: "existing", mold: null,
+    nm: { name: "", g: "", mat: "Wax" },          // new mold
+    wax: { name: "", g: "", u: "g" },             // wax model
+    cad: { name: "", file: "", size: 0, vol: "" }, // CAD file
+    img: "", metal: "", opt: {},
+    piece: "", size: "", desc: "",
+    plan: "qty", qty: 1, unit: "Unit", perSet: 2, budget: ""
+  });
+  const F = { mode: "", items: [], d: blank(), edit: -1, done: null, q: "" };
+  const reset = mode => { F.mode = mode; F.items = []; F.d = blank(); F.edit = -1; F.done = null; F.q = ""; F.last = ""; };
+  const copy = d => JSON.parse(JSON.stringify(d));
+
+  /* --------------------------------------------------------------- numbers */
+  const num = v => { const n = parseFloat(String(v).replace(/[^0-9.]/g, "")); return isFinite(n) && n > 0 ? n : 0; };
+  const usd = v => "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const usd0 = v => "$" + Math.round(v).toLocaleString("en-US");
+  const g2 = g => g.toLocaleString("en-US", { maximumFractionDigits: g >= 100 ? 0 : g >= 10 ? 1 : 2 });
+  const weight = g => `${g2(g)} g · ${g2(g / C.G_PER_DWT)} dwt`;
+
+  const metalOf = d => C.ORDER_METALS.find(m => m.id === d.metal);
+  const optsDone = (m, d) => m.opts.every(o => d.opt[o.key]);
+  const modelSG = d => (C.MODEL_MATS.find(x => x[0] === d.nm.mat) || [0, 1])[1];
+  // Volume of the model in cm³, from whatever the client gave us.
+  const volOf = d => {
+    if (d.source === "mold") return d.kind === "existing" ? (d.mold ? d.mold.wax : 0) : num(d.nm.g) / modelSG(d);
+    if (d.source === "wax") return num(d.wax.g) * (d.wax.u === "dwt" ? C.G_PER_DWT : 1);
+    if (d.source === "cad") return num(d.cad.vol) / 1000;
+    return 0;
+  };
+  function calc(d) {
+    const m = metalOf(d), vol = volOf(d);
+    const out = { m, vol, g: 0, per: null, pcs: d.unit === "Set" ? Math.max(1, d.perSet | 0) : 1 };
+    if (!m || !optsDone(m, d)) return out;
+    out.g = vol * m.sg(d.opt);
+    const spot = m.spot && PR.get()[m.spot];
+    if (out.g && spot && m.fine) out.per = out.g * m.fine(d.opt) * spot / C.G_PER_OZ;
+    out.perUnit = out.per == null ? null : out.per * out.pcs;
+    out.total = out.perUnit == null ? null : out.perUnit * d.qty;
+    return out;
+  }
+  const swOf = d => {
+    const m = metalOf(d); if (!m) return "";
+    const lib = C.METALS.find(x => x.id === m.id).sw;
+    return typeof m.sw === "function" ? (m.sw(d.opt) || lib) : lib;
+  };
+  const metalName = d => {
+    const m = metalOf(d); if (!m) return "";
+    const parts = m.opts.map(o => d.opt[o.key]).filter(Boolean);
+    if (!m.opts.length && m.label) parts.push(m.label());
+    return m.id === "karat-gold" && parts.length ? `${parts.join(" ")} gold` : [m.name, ...parts].join(" · ");
+  };
+  const itemName = d => d.source === "mold" ? (d.kind === "existing" ? (d.mold ? d.mold.name : "") : d.nm.name.trim())
+    : d.source === "wax" ? d.wax.name.trim() || "Wax model" : d.cad.name.trim() || d.cad.file || "CAD model";
+  const itemRef = d => d.source === "mold" ? (d.kind === "existing" ? `Mold ${d.mold ? d.mold.rc : ""}` : "New mold · number on arrival")
+    : d.source === "wax" ? "From wax" : `From CAD${d.cad.file ? " · " + d.cad.file : ""}`;
+  const pieceText = d => d.piece === "Ring" ? `Ring · size ${d.size} US` : d.piece;
+  const qtyText = d => d.unit === "Set" ? `${d.qty} ${d.qty === 1 ? "set" : "sets"} of ${d.perSet}` : `${d.qty} ${d.qty === 1 ? "unit" : "units"}`;
+
+  const valid = {
+    source: d => !!d.source,
+    model: d => d.source === "mold" ? (d.kind === "existing" ? !!d.mold : !!d.nm.name.trim())
+      : d.source === "wax" ? !!(d.wax.name.trim() || d.img || num(d.wax.g))
+      : d.source === "cad" ? !!(d.cad.file || d.cad.name.trim()) : false,
+    metal: d => { const m = metalOf(d); return !!m && optsDone(m, d); },
+    piece: d => !!d.piece && (d.piece === "Ring" ? !!d.size : !["Custom piece", "Other"].includes(d.piece) || !!d.desc.trim()),
+    qty: d => d.qty >= 1,
+    review: () => F.items.length > 0
+  };
+  const label = s => s === "model" ? ({ mold: "Mold", wax: "Wax", cad: "CAD" }[F.d.source] || "Model")
+    : { source: "From", metal: "Metal", piece: "Piece", qty: "Quantity", review: "Review" }[s];
+
+  /* ------------------------------------------------------------------ frame */
+  const go = step => { location.hash = `#/${F.mode}/${step}`; };
+  const ic = (id, cls = "") => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+
+  function frame(step, inner, foot) {
+    const i = STEPS.indexOf(step);
+    const what = F.mode === "order" ? "order" : "quote";
+    const title = F.edit > -1 && step !== "review" ? "Edit item" : F.mode === "order" ? "New order" : "Quote estimate";
+    api.page(`
+      <div class="flow" data-step="${step}">
+        <div class="fh">
+          <div class="fh__row">
+            <p class="fh__t"><b>${title}</b><span>Step ${i + 1} of ${STEPS.length} · ${label(step)}</span></p>
+            <button class="fh__x" type="button" id="fCancel">${ic("i-close")}<span>Cancel ${what}</span></button>
+          </div>
+          <ol class="prog" aria-label="Steps">${STEPS.map((s, k) =>
+            `<li class="${k < i ? "is-done" : k === i ? "is-on" : ""}"${k === i ? ' aria-current="step"' : ""}><span>${label(s)}</span></li>`).join("")}</ol>
+        </div>
+        <div class="fb">${inner}</div>
+        <div class="ff"><div class="ff__in">${foot}</div></div>
+      </div>`, { flow: true, title: `${title} — ${label(step)}` });
+    $("#fCancel").addEventListener("click", cancel);
+    $$("[data-back]").forEach(b => b.addEventListener("click", () => history.length > 1 ? history.back() : go(STEPS[Math.max(0, i - 1)])));
+    $$("[data-next]").forEach(b => b.addEventListener("click", () => next(step)));
+    refresh(step);
+  }
+  const stdFoot = () => `
+    <button class="btn btn--line" type="button" data-back>${ic("i-back")}Back</button>
+    <p class="ff__sum" id="fSum"></p>
+    <button class="btn btn--molten" type="button" data-next>Continue ${ic("i-arrow")}</button>`;
+
+  // Continue button and the one-line summary of the item so far
+  function refresh(step) {
+    const b = $("[data-next]");
+    if (b) b.disabled = !valid[step](F.d);
+    const s = $("#fSum");
+    if (s) {
+      const d = F.d, bits = [];
+      if (d.source && valid.model(d)) bits.push(esc(itemName(d)));
+      if (valid.metal(d)) bits.push(esc(metalName(d)));
+      if (d.piece && STEPS.indexOf(step) > 3) bits.push(esc(pieceText(d)));
+      s.innerHTML = bits.join(" · ");
+    }
+  }
+
+  function next(step) {
+    if (!valid[step](F.d)) return;
+    if (step === "qty") {
+      const it = copy(F.d);
+      const isNew = F.edit < 0;
+      if (isNew) { F.items.push(it); F.edit = F.items.length - 1; } else F.items[F.edit] = it;
+      toast(isNew ? "Item added" : "Item updated");
+    }
+    go(STEPS[STEPS.indexOf(step) + 1]);
+  }
+
+  function cancel() {
+    const dirty = F.items.length || F.d.source;
+    if (dirty && !confirm(`Discard this ${F.mode === "order" ? "order" : "quote"}? What you entered will be lost.`)) return;
+    reset(F.mode);
+    if (api.signedIn()) location.hash = "#/home"; else location.href = "../";
+  }
+
+  /* ------------------------------------------------------------- 1 · from */
+  function stepSource() {
+    frame("source", `
+      <h1 class="fq">${F.mode === "order" ? "Is your order from…" : "Is your quote from…"}</h1>
+      <p class="fl">Pick what we start from. You can add more items later.</p>
+      <div class="choice" role="radiogroup" aria-label="Start from">
+        ${SOURCES.map(s => `
+          <button type="button" class="choice__o" role="radio" aria-checked="${F.d.source === s.id}" data-src="${s.id}">
+            <span class="choice__ic">${ic(s.icon)}</span>
+            <b>${s.t}</b><small>${s.k}</small>
+            <i class="choice__tick">${ic("i-check")}</i>
+          </button>`).join("")}
+      </div>`,
+      `<button class="btn btn--line" type="button" data-back>${ic("i-back")}Back</button><p class="ff__sum"></p>
+       <button class="btn btn--molten" type="button" data-next>Continue ${ic("i-arrow")}</button>`);
+    $$("[data-src]").forEach(b => b.addEventListener("click", () => {
+      if (F.d.source !== b.dataset.src) { const keep = F.d; F.d = blank(); F.d.qty = keep.qty; F.d.source = b.dataset.src; }
+      $$("[data-src]").forEach(x => x.setAttribute("aria-checked", String(x === b)));
+      refresh("source");
+      setTimeout(() => go("model"), 220); // one tap is enough on a tablet
+    }));
+  }
+
+  /* ------------------------------------------------------------ 2 · model */
+  const uploadBox = (title, hint) => `
+    <div class="up${F.d.img ? " has-img" : ""}" id="up">
+      ${F.d.img
+        ? `<figure class="up__pv"><img src="${F.d.img}" alt="Your photo" /></figure>`
+        : `<span class="up__ic">${ic("i-camera")}</span>`}
+      <div class="up__t"><b>${F.d.img ? "Photo added" : title}</b><span>${F.d.img ? "It stays on this device for now." : hint}</span></div>
+      <div class="up__acts">
+        <label class="btn btn--line btn--sm">${ic("i-upload")}${F.d.img ? "Replace" : "Upload photo"}<input type="file" accept="image/*" class="sr" data-img /></label>
+        <label class="btn btn--line btn--sm">${ic("i-camera")}Take a picture<input type="file" accept="image/*" capture="environment" class="sr" data-img /></label>
+        ${F.d.img ? `<button type="button" class="btn btn--line btn--sm" id="upClear">${ic("i-trash")}Remove</button>` : ""}
+      </div>
+    </div>`;
+  function bindUpload(rerender) {
+    $$("[data-img]").forEach(inp => inp.addEventListener("change", () => {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      if (!/^image\//.test(f.type)) { toast("That file isn't an image. Try a JPG or PNG."); return; }
+      if (F.d.img) URL.revokeObjectURL(F.d.img);
+      F.d.img = URL.createObjectURL(f);
+      rerender();
+    }));
+    const c = $("#upClear");
+    if (c) c.addEventListener("click", () => { URL.revokeObjectURL(F.d.img); F.d.img = ""; rerender(); });
+  }
+  const moldCard = m => `
+    <button type="button" class="mold" role="option" aria-selected="${!!(F.d.mold && F.d.mold.rc === m.rc)}" data-rc="${m.rc}">
+      <span class="mold__ic">${ic("i-p-" + slug(m.type))}</span>
+      <span class="mold__t"><small>${m.rc}</small><b>${esc(m.name)}</b><span>${m.type} · last cast ${m.last}</span></span>
+      <i class="mold__tick">${ic("i-check")}</i>
+    </button>`;
+
+  function stepModel() {
+    const d = F.d;
+    if (!d.source) { go("source"); return; }
+    let inner = "";
+    if (d.source === "mold") {
+      inner = `
+        <div class="fq-row">
+          <h1 class="fq">Do you have a mold?</h1>
+          <div class="seg seg--lg" role="group" aria-label="Mold">
+            <button type="button" data-kind="existing" aria-pressed="${d.kind === "existing"}">Existing mold</button>
+            <button type="button" data-kind="new" aria-pressed="${d.kind === "new"}">New mold</button>
+          </div>
+        </div>
+        <div id="kind"></div>`;
+    } else if (d.source === "wax") {
+      inner = `
+        <h1 class="fq">Tell us about your wax</h1>
+        <p class="fl">A photo and its weight are enough. We use the weight to estimate the metal.</p>
+        <div class="two">
+          <div class="stack2">
+            <label class="field"><span class="lbl">What is it?</span><input id="wName" maxlength="60" placeholder="e.g. Floral cocktail ring" value="${esc(d.wax.name)}" /></label>
+            <div class="field"><span class="lbl">Wax weight <em>for the estimate</em></span>
+              <div class="unitin"><input id="wG" inputmode="decimal" placeholder="0.00" value="${esc(d.wax.g)}" />
+                <div class="seg" role="group" aria-label="Unit">${["g", "dwt"].map(u => `<button type="button" data-wu="${u}" aria-pressed="${d.wax.u === u}">${u}</button>`).join("")}</div></div>
+            </div>
+          </div>
+          ${uploadBox("Add a photo of the wax", "Upload one or take it now.")}
+        </div>`;
+    } else {
+      inner = `
+        <h1 class="fq">Upload your CAD file</h1>
+        <p class="fl">STL, 3DM, OBJ or STEP. Add the model's volume if you have it, for the estimate.</p>
+        <div class="two">
+          <div class="stack2">
+            <div class="file${d.cad.file ? " has-file" : ""}">
+              <span class="file__ic">${ic("i-file")}</span>
+              <span class="file__t"><b>${d.cad.file ? esc(d.cad.file) : "No file yet"}</b><small>${d.cad.file ? (d.cad.size / 1048576).toFixed(1) + " MB" : "Your 3D model"}</small></span>
+              <label class="btn btn--line btn--sm">${ic("i-upload")}${d.cad.file ? "Replace" : "Choose file"}<input type="file" class="sr" id="cFile" accept=".stl,.3dm,.obj,.step,.stp,.ply" /></label>
+            </div>
+            <label class="field"><span class="lbl">What is it?</span><input id="cName" maxlength="60" placeholder="e.g. Pavé band" value="${esc(d.cad.name)}" /></label>
+            <label class="field"><span class="lbl">Model volume <em>mm³, optional</em></span><input id="cVol" inputmode="decimal" placeholder="e.g. 380" value="${esc(d.cad.vol)}" /></label>
+          </div>
+          ${uploadBox("Add a render (optional)", "A picture helps us check the file.")}
+        </div>`;
+    }
+    frame("model", inner, stdFoot());
+    const rerender = () => stepModel();
+
+    if (d.source === "mold") {
+      $$("[data-kind]").forEach(b => b.addEventListener("click", () => { d.kind = b.dataset.kind; rerender(); }));
+      const box = $("#kind");
+      if (d.kind === "existing") {
+        if (!api.signedIn()) {
+          box.innerHTML = `
+            <div class="gate">${ic("i-lock")}<div><b>Sign in to pick one of your molds</b><span>Your molds are in your account. You can also start a new mold.</span></div>
+              <button type="button" class="btn btn--molten btn--sm" id="gateIn">Sign in</button></div>`;
+          $("#gateIn").addEventListener("click", () => api.requireSignIn(location.hash));
+        } else {
+          box.innerHTML = `
+            <div class="search">
+              <label class="search__f">${ic("i-search")}<span class="sr">Find a mold</span>
+                <input id="mQ" type="search" placeholder="Search by name or RC number" autocomplete="off" value="${esc(F.q)}" /></label>
+              <button type="button" class="btn btn--line" id="mAll">All my molds</button>
+            </div>
+            <p class="fl fl--s" id="mMsg"></p>
+            <div class="molds" id="molds" role="listbox" aria-label="Your molds"></div>`;
+          const list = () => {
+            const q = F.q.trim().toLowerCase().replace(/^rc-?/, "");
+            const hits = q ? MOLDS.filter(m => m.name.toLowerCase().includes(q) || m.rc.toLowerCase().replace("rc-", "").startsWith(q)) : MOLDS;
+            $("#mMsg").textContent = q ? (hits.length ? `${hits.length} of your molds match “${F.q.trim()}”.` : "") : `All your molds · ${MOLDS.length}`;
+            $("#molds").innerHTML = hits.length ? hits.map(moldCard).join("")
+              : `<div class="empty"><b>No mold matches “${esc(F.q.trim())}”.</b><span>Check the name or number, or start a new mold.</span></div>`;
+            $$("[data-rc]").forEach(b => b.addEventListener("click", () => {
+              d.mold = MOLDS.find(m => m.rc === b.dataset.rc);
+              if (!d.piece) d.piece = d.mold.type;
+              $$("[data-rc]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+              refresh("model");
+            }));
+          };
+          $("#mQ").addEventListener("input", e => { F.q = e.target.value; list(); });
+          $("#mAll").addEventListener("click", () => { F.q = ""; $("#mQ").value = ""; list(); });
+          list();
+        }
+      } else {
+        box.innerHTML = `
+          <div class="two">
+            <div class="stack2">
+              <label class="field"><span class="lbl">Name your mold</span><input id="nName" maxlength="60" placeholder="e.g. Twisted band" value="${esc(d.nm.name)}" /></label>
+              <p class="note">${ic("i-info")}We assign the RC number when your master model arrives.</p>
+              <div class="field"><span class="lbl">Master model weight <em>optional, for the estimate</em></span>
+                <div class="unitin"><input id="nG" inputmode="decimal" placeholder="0.00" value="${esc(d.nm.g)}" /><span class="unitin__u">g</span></div></div>
+              <div class="field"><span class="lbl">Master made in</span>
+                <div class="chips">${C.MODEL_MATS.map(([n]) => `<button type="button" class="chip" aria-pressed="${d.nm.mat === n}" data-mat="${n}">${n}</button>`).join("")}</div></div>
+            </div>
+            ${uploadBox("Add a photo of the master", "Upload one or take it now.")}
+          </div>`;
+        $("#nName").addEventListener("input", e => { d.nm.name = e.target.value; refresh("model"); });
+        $("#nG").addEventListener("input", e => { d.nm.g = e.target.value; });
+        $$("[data-mat]").forEach(b => b.addEventListener("click", () => { d.nm.mat = b.dataset.mat; $$("[data-mat]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); }));
+        bindUpload(rerender);
+      }
+    } else if (d.source === "wax") {
+      $("#wName").addEventListener("input", e => { d.wax.name = e.target.value; refresh("model"); });
+      $("#wG").addEventListener("input", e => { d.wax.g = e.target.value; refresh("model"); });
+      $$("[data-wu]").forEach(b => b.addEventListener("click", () => { d.wax.u = b.dataset.wu; $$("[data-wu]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); }));
+      bindUpload(rerender);
+    } else {
+      $("#cFile").addEventListener("change", e => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        d.cad.file = f.name; d.cad.size = f.size;
+        if (!d.cad.name) d.cad.name = f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+        rerender();
+      });
+      $("#cName").addEventListener("input", e => { d.cad.name = e.target.value; refresh("model"); });
+      $("#cVol").addEventListener("input", e => { d.cad.vol = e.target.value; });
+      bindUpload(rerender);
+    }
+  }
+
+  /* ------------------------------------------------------------ 3 · metal */
+  const spotLine = m => {
+    if (!m.spot) return "Priced on quote";
+    const s = PR.get()[m.spot];
+    return s ? `${usd(s / C.G_PER_OZ * m.fine({ karat: "14K" }))} /g ${m.id === "karat-gold" ? "at 14K" : "today"}` : "Daily price";
+  };
+  function stepMetal() {
+    const d = F.d;
+    const groups = [[C.P, "Precious"], [C.NP, "Non-precious"]];
+    frame("metal", `
+      <h1 class="fq">Choose the metal</h1>
+      <p class="fl">From our material library, with today's reference prices.</p>
+      <div class="metal">
+        <div class="metal__list">
+          ${groups.map(([k, l]) => `
+            <section><p class="lbl">${l}</p><div class="mlist">
+              ${C.ORDER_METALS.filter(m => m.kicker === k).map(m => `
+                <button type="button" class="mcard" aria-pressed="${d.metal === m.id}" data-metal="${m.id}">
+                  <i style="--sw:${C.METALS.find(x => x.id === m.id).sw}"></i>
+                  <span><b>${m.name}</b><small>${spotLine(m)}</small></span>
+                </button>`).join("")}
+            </div></section>`).join("")}
+        </div>
+        <aside class="metal__side" id="mSide"></aside>
+      </div>`, stdFoot());
+    $$("[data-metal]").forEach(b => b.addEventListener("click", () => {
+      if (d.metal !== b.dataset.metal) { d.metal = b.dataset.metal; d.opt = {}; }
+      $$("[data-metal]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      side(true);
+    }));
+    side(false);
+  }
+  // Options for the chosen metal (karat, color, alloy) and the casting estimate
+  function side(scroll) {
+    const d = F.d, m = metalOf(d), box = $("#mSide");
+    if (!m) {
+      box.innerHTML = `<div class="side-empty">${ic("i-c-karat")}<p>Pick a metal to see its karats, colors and what your piece would weigh.</p></div>`;
+      refresh("metal"); return;
+    }
+    let html = `<div class="swatch" style="--sw:${swOf(d)}"><span><small>${m.kicker}</small><b>${esc(metalName(d) || m.name)}</b></span></div>`;
+    for (const o of m.opts) {
+      const vals = o.values(d.opt);
+      if (d.opt[o.key] && !vals.includes(d.opt[o.key])) delete d.opt[o.key];
+      html += `<fieldset class="opt"><legend class="lbl">${o.label}</legend><div class="chips">${vals.map(v =>
+        `<button type="button" class="chip" aria-pressed="${d.opt[o.key] === v}" data-ok="${o.key}" data-ov="${esc(v)}">${esc(v)}</button>`).join("")}</div></fieldset>`;
+      if (!d.opt[o.key]) break; // ask one thing at a time
+    }
+    html += `<div class="est" id="est"></div>`;
+    box.innerHTML = html;
+    $$("[data-ok]", box).forEach(b => b.addEventListener("click", () => { d.opt[b.dataset.ok] = b.dataset.ov; side(false); }));
+    est();
+    refresh("metal");
+    if (scroll && matchMedia("(max-width: 1023px)").matches) box.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  // The casting-weight calculator, inside the metal step
+  function est() {
+    const d = F.d, box = $("#est"), m = metalOf(d);
+    if (!box || !m) return;
+    const input = d.source === "wax" ? { id: "eW", label: "Wax weight", val: d.wax.g, unit: d.wax.u }
+      : d.source === "cad" ? { id: "eV", label: "Model volume", val: d.cad.vol, unit: "mm³" }
+      : d.kind === "new" ? { id: "eN", label: "Master weight", val: d.nm.g, unit: "g" } : null;
+    box.innerHTML = `
+      <p class="est__k">${ic("i-c-weight")}Casting estimate</p>
+      ${input ? `<label class="est__in"><span>${input.label}</span><span class="unitin unitin--d"><input id="${input.id}" inputmode="decimal" placeholder="0.00" value="${esc(input.val)}" /><span class="unitin__u">${input.unit}</span></span></label>`
+        : `<p class="est__row"><span>Mold ${d.mold.rc} wax</span><b>${weight(d.mold.wax)}</b></p>`}
+      <div id="estOut"></div>
+      <p class="est__fine">By density and today's reference price. Sprues add weight; casting, labor and finishing are quoted by Río.</p>`;
+    const out = () => {
+      const c = calc(d);
+      $("#estOut").innerHTML = !optsDone(m, d) ? `<p class="est__wait">Choose ${m.opts.find(o => !d.opt[o.key]).label.toLowerCase()} to see the estimate.</p>`
+        : !c.g ? `<p class="est__wait">Add the ${input ? input.label.toLowerCase() : "weight"} to see the metal it takes.</p>`
+        : `<p class="est__row"><span>Metal per piece</span><b>${weight(c.g)}</b></p>
+           <p class="est__row est__row--big"><span>Metal value per piece</span><b>${c.per != null ? usd(c.per) : m.spot ? "—" : "On quote"}</b></p>`;
+    };
+    if (input) $("#" + input.id).addEventListener("input", e => {
+      if (input.id === "eW") d.wax.g = e.target.value; else if (input.id === "eV") d.cad.vol = e.target.value; else d.nm.g = e.target.value;
+      out();
+    });
+    out();
+  }
+
+  /* ------------------------------------------------------------ 4 · piece */
+  function stepPiece() {
+    const d = F.d;
+    frame("piece", `
+      <h1 class="fq">What piece is it?</h1>
+      <p class="fl">${d.source === "mold" && d.kind === "existing" && d.mold ? `We picked it from mold ${d.mold.rc}. Change it if needed.` : "Choose the closest one."}</p>
+      <div class="ptypes" role="radiogroup" aria-label="Piece">
+        ${C.PIECES.map(p => `<button type="button" class="ptype" role="radio" aria-checked="${d.piece === p}" data-piece="${p}">${ic("i-p-" + slug(p))}<span>${p}</span></button>`).join("")}
+      </div>
+      <div id="pMore"></div>`, stdFoot());
+    $$("[data-piece]").forEach(b => b.addEventListener("click", () => {
+      d.piece = b.dataset.piece;
+      $$("[data-piece]").forEach(x => x.setAttribute("aria-checked", String(x === b)));
+      more(true);
+    }));
+    more(false);
+  }
+  function more(scroll) {
+    const d = F.d, box = $("#pMore");
+    if (!d.piece) { box.innerHTML = ""; refresh("piece"); return; }
+    if (d.piece === "Ring") {
+      box.innerHTML = `<fieldset class="opt"><legend class="lbl">Ring size · US</legend>
+        <div class="chips chips--sizes" role="radiogroup" aria-label="Ring size">${C.RING_SIZES.map(s =>
+          `<button type="button" class="chip" role="radio" aria-checked="${d.size === s}" data-size="${s}">${s}</button>`).join("")}</div></fieldset>`;
+      $$("[data-size]").forEach(b => b.addEventListener("click", () => {
+        d.size = b.dataset.size; $$("[data-size]").forEach(x => x.setAttribute("aria-checked", String(x === b))); refresh("piece");
+      }));
+    } else {
+      const need = ["Custom piece", "Other"].includes(d.piece);
+      const ph = { Pendant: "Bail size, chain length, stones…", Earrings: "Backs, posts or hooks, stones…", Bracelet: "Length, clasp, stones…", Necklace: "Length, clasp, stones…" }[d.piece] || "Size, finish, stones, anything we should know…";
+      box.innerHTML = `<label class="field"><span class="lbl">Description <em>${need ? "required" : "optional"}</em></span>
+        <textarea id="pDesc" rows="4" maxlength="500" placeholder="${ph}">${esc(d.desc)}</textarea></label>`;
+      $("#pDesc").addEventListener("input", e => { d.desc = e.target.value; refresh("piece"); });
+    }
+    refresh("piece");
+    if (scroll && matchMedia("(max-width: 1023px)").matches) box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  /* --------------------------------------------------------- 5 · quantity */
+  function stepQty() {
+    const d = F.d;
+    frame("qty", `
+      <h1 class="fq">How many?</h1>
+      <div class="qgrid">
+        <div class="stack2">
+          <div class="field"><span class="lbl">Plan by</span>
+            <div class="seg seg--lg" role="group" aria-label="Plan by">
+              <button type="button" data-plan="qty" aria-pressed="${d.plan === "qty"}">Quantity</button>
+              <button type="button" data-plan="budget" aria-pressed="${d.plan === "budget"}">Budget</button>
+            </div></div>
+          <div class="field"><span class="lbl">Sold as</span>
+            <div class="qrow">
+              <div class="seg seg--lg" role="group" aria-label="Unit or set">${["Unit", "Set"].map(u => `<button type="button" data-unit="${u}" aria-pressed="${d.unit === u}">${u}s</button>`).join("")}</div>
+              <span class="perset" id="perSet"${d.unit === "Set" ? "" : " hidden"}>
+                <span>Pieces per set</span>
+                <button type="button" class="step" data-ps="-1" aria-label="Fewer pieces per set">${ic("i-minus")}</button><b id="psV">${d.perSet}</b><button type="button" class="step" data-ps="1" aria-label="More pieces per set">${ic("i-plus")}</button>
+              </span>
+            </div></div>
+          <div id="plan"></div>
+        </div>
+        <aside class="tot" id="tot"></aside>
+      </div>`, stdFoot());
+    $$("[data-plan]").forEach(b => b.addEventListener("click", () => {
+      if (b.disabled) return;
+      d.plan = b.dataset.plan; $$("[data-plan]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); plan();
+    }));
+    $$("[data-unit]").forEach(b => b.addEventListener("click", () => {
+      d.unit = b.dataset.unit; $$("[data-unit]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      $("#perSet").hidden = d.unit !== "Set"; plan();
+    }));
+    $$("[data-ps]").forEach(b => b.addEventListener("click", () => {
+      d.perSet = Math.min(24, Math.max(2, d.perSet + Number(b.dataset.ps))); $("#psV").textContent = d.perSet; plan();
+    }));
+    plan();
+  }
+  function plan() {
+    const d = F.d, c = calc(d), box = $("#plan");
+    const canBudget = c.per != null;
+    const bb = $('[data-plan="budget"]');
+    bb.disabled = !canBudget;
+    bb.title = canBudget ? "" : "Budget needs a precious metal and the model's weight";
+    if (!canBudget && d.plan === "budget") { d.plan = "qty"; $('[data-plan="qty"]').setAttribute("aria-pressed", "true"); bb.setAttribute("aria-pressed", "false"); }
+    const word = d.unit === "Set" ? "sets" : "units";
+    if (d.plan === "qty") {
+      box.innerHTML = `
+        <div class="field"><span class="lbl">Quantity · ${word}</span>
+          <div class="qty">
+            <button type="button" class="step step--lg" data-q="-1" aria-label="One less">${ic("i-minus")}</button>
+            <input id="qV" class="qty__v" inputmode="numeric" pattern="[0-9]*" value="${d.qty}" aria-label="Quantity" />
+            <button type="button" class="step step--lg" data-q="1" aria-label="One more">${ic("i-plus")}</button>
+          </div>
+          <div class="chips chips--quick">${[1, 5, 10, 25, 50, 100].map(n => `<button type="button" class="chip" data-qn="${n}" aria-pressed="${d.qty === n}">${n}</button>`).join("")}</div>
+        </div>
+        ${canBudget ? "" : `<p class="note">${ic("i-info")}Planning by budget needs a precious metal and the model's weight.</p>`}`;
+      const set = n => { d.qty = Math.max(0, Math.min(9999, n | 0)); $("#qV").value = d.qty || ""; $$("[data-qn]").forEach(x => x.setAttribute("aria-pressed", String(Number(x.dataset.qn) === d.qty))); tot(); refresh("qty"); };
+      $$("[data-q]").forEach(b => b.addEventListener("click", () => set(Math.max(1, d.qty + Number(b.dataset.q)))));
+      $$("[data-qn]").forEach(b => b.addEventListener("click", () => set(Number(b.dataset.qn))));
+      $("#qV").addEventListener("input", e => set(parseInt(e.target.value.replace(/\D/g, ""), 10) || 0));
+    } else {
+      box.innerHTML = `
+        <label class="field"><span class="lbl">Your budget for metal</span>
+          <span class="money"><span>$</span><input id="bV" inputmode="decimal" placeholder="5,000" value="${esc(d.budget)}" /></span></label>
+        <div class="budget" id="bOut"></div>`;
+      const run = () => {
+        const b = num(d.budget), each = c.perUnit, n = b && each ? Math.floor(b / each) : 0;
+        d.qty = n;
+        $("#bOut").innerHTML = !b ? `<p class="fl">Type an amount. We cross it with today's ${metalName(d)} price.</p>`
+          : n < 1 ? `<p class="budget__n budget__n--low">Not enough for one ${d.unit === "Set" ? "set" : "piece"}</p><p class="fl">Each one takes about ${usd(each)} in metal.</p>`
+          : `<p class="budget__n"><b>${n.toLocaleString("en-US")}</b> ${n === 1 ? word.slice(0, -1) : word}</p>
+             <p class="fl">About ${usd(each)} of metal each · ${usd(b - n * each)} left over.</p>`;
+        tot(); refresh("qty");
+      };
+      $("#bV").addEventListener("input", e => { d.budget = e.target.value; run(); });
+      run();
+    }
+    tot(); refresh("qty");
+  }
+  function tot() {
+    const d = F.d, c = calc(d), box = $("#tot");
+    if (!box) return;
+    box.innerHTML = `
+      <div class="swatch swatch--s" style="--sw:${swOf(d)}"><span><small>${esc(itemRef(d))}</small><b>${esc(itemName(d))}</b></span></div>
+      <dl class="kv2">
+        <div><dt>Metal</dt><dd>${esc(metalName(d))}</dd></div>
+        <div><dt>Piece</dt><dd>${esc(pieceText(d))}</dd></div>
+        ${c.g ? `<div><dt>Metal per piece</dt><dd>${weight(c.g)}</dd></div>` : ""}
+        <div><dt>Quantity</dt><dd>${d.qty ? qtyText(d) : "—"}</dd></div>
+      </dl>
+      <div class="tot__sum"><span>Estimated metal value</span><b>${c.total != null && d.qty ? usd(c.total) : metalOf(d) && !metalOf(d).spot ? "On quote" : "—"}</b></div>`;
+  }
+
+  /* ----------------------------------------------------------- 6 · review */
+  const media = d => d.img ? `<img src="${d.img}" alt="" />` : ic("i-p-" + slug(d.piece || "Other"));
+  function stepReview() {
+    const mine = api.signedIn();
+    const rows = F.items.map((d, i) => {
+      const c = calc(d);
+      return `
+        <article class="item" style="--sw:${swOf(d)}">
+          <div class="item__media">${media(d)}</div>
+          <div class="item__body">
+            <p class="item__k">${esc(itemRef(d))}</p>
+            <h3>${esc(itemName(d))}</h3>
+            <ul class="item__specs">
+              <li><span>Metal</span><b>${esc(metalName(d))}</b></li>
+              <li><span>Piece</span><b>${esc(pieceText(d))}</b></li>
+              <li><span>Quantity</span><b>${qtyText(d)}</b></li>
+              ${c.g ? `<li><span>Per piece</span><b>${weight(c.g)}</b></li>` : ""}
+              <li><span>Metal value</span><b>${c.total != null ? usd(c.total) : c.m && !c.m.spot ? "On quote" : "On review"}</b></li>
+            </ul>
+            ${d.desc.trim() ? `<p class="item__d">${esc(d.desc.trim())}</p>` : ""}
+          </div>
+          <div class="item__act">
+            <button type="button" class="btn btn--line btn--sm" data-edit="${i}">${ic("i-edit")}Edit</button>
+            <button type="button" class="btn btn--line btn--sm" data-del="${i}">${ic("i-trash")}Remove</button>
+          </div>
+        </article>`;
+    }).join("");
+    const known = F.items.map(calc).filter(c => c.total != null);
+    const sum = known.reduce((a, c) => a + c.total, 0);
+    const partial = known.length < F.items.length;
+    const foot = F.mode === "order"
+      ? `<button class="btn btn--line" type="button" data-add>${ic("i-plus")}Add item</button><p class="ff__sum"></p>
+         <button class="btn btn--molten" type="button" id="fSubmit"${F.items.length ? "" : " disabled"}>Submit your order ${ic("i-arrow")}</button>`
+      : mine
+        ? `<button class="btn btn--line" type="button" data-add>${ic("i-plus")}Add item</button><p class="ff__sum"></p>
+           <button class="btn btn--line" type="button" id="fSave"${F.items.length ? "" : " disabled"}>Save quote</button>
+           <button class="btn btn--molten" type="button" id="fSubmit"${F.items.length ? "" : " disabled"}>Create the order ${ic("i-arrow")}</button>`
+        : `<button class="btn btn--line" type="button" data-add>${ic("i-plus")}Add item</button><p class="ff__sum">Sign in to save this quote or turn it into an order.</p>
+           <button class="btn btn--molten" type="button" id="fIn"${F.items.length ? "" : " disabled"}>Sign in to continue ${ic("i-arrow")}</button>`;
+    frame("review", `
+      <div class="fq-row">
+        <h1 class="fq">${F.mode === "order" ? "Check your order" : "Your estimate"}</h1>
+        <span class="count">${F.items.length} ${F.items.length === 1 ? "item" : "items"}</span>
+      </div>
+      <div class="items">${rows || `<div class="empty"><b>No items yet.</b><span>Add one to continue.</span></div>`}</div>
+      <button type="button" class="add" data-add>${ic("i-plus")}Add another item</button>
+      ${F.items.length ? `
+        <div class="grand">
+          <div><span>Estimated metal value${partial ? " · priced items" : ""}</span><b>${known.length ? usd(sum) : "On review"}</b></div>
+          <p>Metal at today's reference price. Río confirms the final price with casting, labor and finishing${F.mode === "order" ? " before we start" : ""}.</p>
+        </div>` : ""}`, foot);
+    $$("[data-add]").forEach(b => b.addEventListener("click", () => { F.d = blank(); F.edit = -1; go("source"); }));
+    $$("[data-edit]").forEach(b => b.addEventListener("click", () => { const i = Number(b.dataset.edit); F.d = copy(F.items[i]); F.edit = i; go("model"); }));
+    $$("[data-del]").forEach(b => b.addEventListener("click", () => {
+      const i = Number(b.dataset.del);
+      F.items.splice(i, 1);
+      if (F.edit === i) { F.edit = -1; F.d = blank(); } else if (F.edit > i) F.edit--;
+      toast("Item removed"); stepReview();
+    }));
+    const s = $("#fSubmit"); if (s) s.addEventListener("click", () => place("order"));
+    const v = $("#fSave"); if (v) v.addEventListener("click", () => place("quote"));
+    const g = $("#fIn"); if (g) g.addEventListener("click", () => api.requireSignIn(location.hash));
+  }
+
+  function place(kind) {
+    if (!F.items.length) return;
+    const list = F.items.map(d => {
+      const c = calc(d);
+      return { name: itemName(d), metal: metalName(d), piece: pieceText(d), qty: d.qty * c.pcs, value: c.total, img: d.img };
+    });
+    const total = list.every(x => x.value != null) ? list.reduce((a, x) => a + x.value, 0) : null;
+    const code = kind === "order" ? api.addOrder(list) : api.addQuote(list, total);
+    F.done = { kind, code, n: list.length, total };
+    F.items = []; F.d = blank(); F.edit = -1;
+    go("done");
+  }
+
+  /* ------------------------------------------------------------- done */
+  function stepDone() {
+    const x = F.done;
+    if (!x) { go("source"); return; }
+    const order = x.kind === "order";
+    api.page(`
+      <div class="done">
+        <span class="done__mark">${ic("i-check")}</span>
+        <p class="eyebrow">${order ? "Order placed" : "Quote saved"}</p>
+        <h1>${order ? "Your order has been placed" : "Your quote has been saved"}</h1>
+        <p class="done__lbl">${order ? "Your purchase order" : "Your quote"}</p>
+        <p class="done__po">${order ? "PO# " : ""}${x.code}</p>
+        <p class="done__sub">${x.n} ${x.n === 1 ? "item" : "items"}${x.total != null ? ` · ${usd0(x.total)} estimated metal value` : ""}</p>
+        ${order ? `
+          <ol class="next3">
+            <li><b>We review it</b><span>Río checks your items, mold or files.</span></li>
+            <li><b>We confirm price and date</b><span>Within 48 hours, by phone or email.</span></li>
+            <li><b>Follow it here</b><span>Every step shows in Orders.</span></li>
+          </ol>` : `<p class="done__note">It's in Quotes. Turn it into an order whenever you're ready.</p>`}
+        <p class="done__proto">${ic("i-info")}Prototype: no email is sent yet.</p>
+        <div class="done__acts">
+          <a class="btn btn--line" href="#/home">Back to home</a>
+          <a class="btn btn--molten" href="${order ? "#/orders" : "#/quotes"}">${order ? "See my orders" : "See my quotes"} ${ic("i-arrow")}</a>
+        </div>
+      </div>`, { flow: false, title: order ? "Order placed" : "Quote saved" });
+  }
+
+  /* ----------------------------------------------------------------- route */
+  const RENDER = { source: stepSource, model: stepModel, metal: stepMetal, piece: stepPiece, qty: stepQty, review: stepReview };
+  function render(mode, step) {
+    if (F.mode !== mode || step === "new" || (F.done && step !== "done")) reset(mode);
+    if (step === "done") return stepDone();
+    if (!RENDER[step]) step = F.last || "source"; // "#/quote" resumes where you left off
+    history.replaceState(null, "", `#/${mode}/${step}`);
+    // Never land past a step that isn't finished
+    const want = STEPS.indexOf(step);
+    if (step === "review") {
+      if (!F.items.length) { const k = STEPS.findIndex(s => s !== "review" && !valid[s](F.d)); step = STEPS[k < 0 ? 4 : k]; history.replaceState(null, "", `#/${mode}/${step}`); }
+    } else {
+      const k = STEPS.slice(0, want).findIndex(s => !valid[s](F.d));
+      if (k > -1) { step = STEPS[k]; history.replaceState(null, "", `#/${mode}/${step}`); }
+    }
+    F.last = step;
+    RENDER[step]();
+  }
+
+  // Prices arrive after the page: refresh numbers on screens that show them, unless someone is typing
+  PR.on(() => {
+    const step = (location.hash.split("/")[2] || "");
+    if (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    if (["metal", "qty", "review"].includes(step) && /^#\/(order|quote)\//.test(location.hash)) RENDER[step]();
+  });
+
+  return { render };
+};
