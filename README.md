@@ -64,14 +64,15 @@ No incluye fotos de joyas, por decisión de producto. El hero usa el video propi
 El botón "Client login" del header lleva a `portal/`. Es un prototipo navegable con datos de ejemplo (no indexado, no envía ni guarda nada; las fotos y archivos que se suben se quedan en la pestaña del navegador).
 
 - **Entrada:** primero pregunta si ya es cliente. *Already a member?* → usuario y contraseña (demo: `maria.torres` / `Demo2026`). *Not a member yet* → datos para pedir una cuenta a Río, o cotizar como invitado. El registro en línea queda para cuando el correo funcione en el dominio propio.
-- **Inicio:** dos accesos grandes, **Create an order** y **Estimate your quote**, y debajo el resumen de pedidos y cotizaciones.
+- **Inicio:** dos accesos grandes, **Create an order** y **Estimate your quote**, y debajo los pedidos agrupados por estado (cada grupo abre Orders filtrado).
+- **Orders:** filtro por estado y orden por fecha de llegada. **Quotes** se titula *Purchase history*.
 - **Flujo (orden y cotización comparten pasos):** From (Mold · Wax · CAD) → modelo → metal → pieza → cantidad → revisión → confirmación.
-  - *Mold:* molde existente (buscador por nombre o número RC, y "All my molds") o molde nuevo (nombre, foto o tomar foto, peso del modelo maestro opcional).
+  - *Mold:* molde existente (buscador por nombre o número RC; la lista completa solo con "All my molds") o molde nuevo (nombre, foto o tomar foto, peso del modelo maestro opcional).
   - *Wax:* nombre, foto y peso de la cera. *CAD:* archivo (STL, 3DM, OBJ, STEP), nombre y volumen opcional.
   - *Metal:* sale de la Material library (mismos 15 metales). Kilate y color según el metal. Al lado, la calculadora de casting weight: peso de metal por pieza y su valor con el precio del día.
   - *Pieza:* Ring pide talla (US 3–13, medias tallas); el resto, una descripción.
-  - *Cantidad:* por unidades o sets, o **por presupuesto**: con un monto (p. ej. $5,000) calcula cuántas piezas alcanzan con el precio del día.
-  - *Revisión:* cada ítem en una fila con el color de su metal, la imagen subida o el ícono de la pieza, y editar o quitar.
+  - *Cantidad:* por unidades o sets, con la foto de la pieza (o del set) y el valor de metal estimado al lado.
+  - *Revisión:* cada ítem en una fila con el color de su metal, la imagen subida o el ícono de la pieza, y editar o quitar (quitar pide confirmación).
   - *Confirmación:* PO# (orden) o número de cotización; el pedido aparece en Orders y la cotización en Quotes.
 - **Cotizar sin cuenta:** el flujo de cotización es público. Para guardar o convertir en orden pide iniciar sesión y vuelve a la revisión.
 - Los precios son de metal solamente (densidad × precio de referencia). Casting, mano de obra y acabado los confirma Río.

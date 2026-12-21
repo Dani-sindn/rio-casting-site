@@ -74,10 +74,14 @@
   const active = () => ORDERS.filter(o => !o.complete);
   const pendingQuotes = () => QUOTES.filter(q => q.status === "pending");
   const stamp = () => String(Date.now()).slice(-4);
-  const stagePill = o => o.complete ? `<span class="pill pill--done">Delivered</span>`
-    : o.stage === 1 ? `<span class="pill pill--wait">Awaiting approval</span>`
-    : `<span class="pill pill--live">${STAGES[o.stage]}</span>`;
-  const etaText = o => o.complete ? `Delivered ${fmt(day(o.eta))}` : o.eta == null ? "Date set on approval" : `Est. ready ${fmt(day(o.eta), { weekday: "short", month: "short", day: "numeric" })}`;
+  // Status of an order: its workshop stage, "Awaiting approval" while quoted, "Delivered" when done.
+  const statusOf = o => o.complete ? "Delivered" : o.stage === 1 ? "Awaiting approval" : STAGES[o.stage];
+  const STATUS_ORDER = ["Received", "Awaiting approval", "Approved", "CAD / 3D", "Casting", "Finishing", "Ready / Shipped", "Delivered"];
+  const stagePill = o => `<span class="pill ${o.complete ? "pill--done" : o.stage === 1 ? "pill--wait" : "pill--live"}">${statusOf(o)}</span>`;
+  const etaText = o => o.complete ? `Delivered ${fmt(day(o.eta))}` : o.eta == null ? "Arrival set on approval" : `Arrives ${fmt(day(o.eta), { weekday: "short", month: "short", day: "numeric" })}`;
+  // By arrival date: soonest first, then orders without a date yet, then delivered (latest first).
+  const byArrival = (a, b) => (a.complete - b.complete) || (a.complete ? b.eta - a.eta
+    : (a.eta == null) - (b.eta == null) || (a.eta ?? 0) - (b.eta ?? 0));
   const bar = o => `<div class="bar" aria-hidden="true">${STAGES.map((_, i) =>
     `<i class="${i < o.stage || o.complete ? "on" : i === o.stage ? "now" : ""}"></i>`).join("")}</div>`;
   const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
@@ -258,8 +262,7 @@
 
   function viewOverview() {
     document.title = "Home — Rio Casting Client Portal";
-    const act = active(), pq = pendingQuotes();
-    const next = act.filter(o => o.eta != null).sort((a, b) => a.eta - b.eta)[0];
+    const groups = STATUS_ORDER.map(st => ({ st, list: ORDERS.filter(o => statusOf(o) === st).sort(byArrival) })).filter(g => g.list.length);
     const feed = ORDERS.flatMap(o => o.dates.map((d, i) => ({ o, i, d })))
       .sort((a, b) => b.d - a.d).slice(0, 5)
       .map(({ o, i, d }) => `<li><span><b>${o.code}</b> · ${STAGES[i]}<small>${fmt(day(d), { weekday: "short", month: "short", day: "numeric" })}</small></span></li>`).join("");
@@ -283,37 +286,37 @@
           <span class="start__go"><svg aria-hidden="true"><use href="#i-arrow"/></svg></span>
         </a>
       </div>
-      <div class="stats">
-        <div class="stat"><span>Active orders</span><b>${act.length}</b><small>In the workshop now</small></div>
-        <div class="stat"><span>Quotes for you</span><b>${pq.length}</b><small>${pq.length ? "Waiting for your approval" : "Nothing pending"}</small></div>
-        <div class="stat"><span>Next ready</span><b>${next ? fmt(day(next.eta)) : "—"}</b><small>${next ? next.code + " · " + next.piece.split(" — ")[0] : ""}</small></div>
-      </div>
-      ${pq.map(q => `
-        <div class="attn">
-          <span class="attn__ic"><svg aria-hidden="true"><use href="#i-doc"/></svg></span>
-          <div class="attn__t"><b>Your quote ${q.code} is ready — ${usd(q.amount)}</b><span>${q.piece} in ${q.metal}. Valid until ${fmt(day(q.valid), { month: "long", day: "numeric" })}.</span></div>
-          <a class="btn btn--molten btn--sm" href="#/quotes">Review quote <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
-        </div>`).join("")}
       <div class="grid2">
         <section>
-          <h2 class="section-t">Active orders <a href="#/orders">All orders →</a></h2>
-          <div class="stack">${act.map(orderCard).join("")}</div>
+          <h2 class="section-t">Your orders by status <a href="#/orders">All orders →</a></h2>
+          <div class="bystat">${groups.map(({ st, list }) => {
+            const next = list.find(o => o.eta != null && !o.complete);
+            return `<a class="bystat__g" href="#/orders" data-status="${st}">
+              <span class="bystat__h">${stagePill(list[0])}<b>${list.length}</b></span>
+              <span class="bystat__p">${list.slice(0, 2).map(o => esc(o.piece.split(" — ")[0])).join(" · ")}${list.length > 2 ? ` +${list.length - 2}` : ""}</span>
+              <small>${next ? etaText(next) : st === "Delivered" ? etaText(list[0]) : st === "Awaiting approval" ? "Waiting for your approval" : "Arrival set on approval"}</small>
+            </a>`;
+          }).join("") || `<p>No orders yet. Start one above.</p>`}</div>
         </section>
         <aside class="stack">
           ${contactCard()}
           <div class="card"><h3>Latest updates</h3><ul class="feed">${feed}</ul></div>
         </aside>
       </div>`);
+    $$("[data-status]").forEach(a => a.addEventListener("click", () => { orderFilter = a.dataset.status; }));
   }
 
-  let orderFilter = "active";
+  let orderFilter = "all";
   function viewOrders() {
     document.title = "Orders — Rio Casting Client Portal";
-    const list = orderFilter === "active" ? active() : orderFilter === "done" ? ORDERS.filter(o => o.complete) : ORDERS;
+    const statuses = STATUS_ORDER.filter(st => ORDERS.some(o => statusOf(o) === st));
+    if (orderFilter !== "all" && !statuses.includes(orderFilter)) orderFilter = "all";
+    const list = (orderFilter === "all" ? ORDERS.slice() : ORDERS.filter(o => statusOf(o) === orderFilter)).sort(byArrival);
     shell("orders", `
-      <div class="page-h"><div><p class="eyebrow">Orders</p><h1>Your orders</h1><p>Every piece we're making for you, step by step.</p></div></div>
-      <div class="filters" role="group" aria-label="Show">
-        ${[["active", "Active"], ["done", "Completed"], ["all", "All"]].map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${orderFilter === k}">${l}</button>`).join("")}
+      <div class="page-h"><div><p class="eyebrow">Orders</p><h1>Your orders</h1><p>Every piece we're making for you, sorted by arrival date.</p></div></div>
+      <div class="filters filters--wrap" role="group" aria-label="Show by status">
+        ${[["all", "All", ORDERS.length], ...statuses.map(st => [st, st, ORDERS.filter(o => statusOf(o) === st).length])]
+          .map(([k, l, n]) => `<button type="button" data-f="${k}" aria-pressed="${orderFilter === k}">${l} <small>${n}</small></button>`).join("")}
       </div>
       <div class="cards">${list.map(orderCard).join("") || `<p>No orders here yet.</p>`}</div>`);
     $$(".filters button").forEach(b => b.addEventListener("click", () => { orderFilter = b.dataset.f; viewOrders(); }));
@@ -356,11 +359,11 @@
   }
 
   function viewQuotes() {
-    document.title = "Quotes — Rio Casting Client Portal";
+    document.title = "Purchase history — Rio Casting Client Portal";
     const pill = s => s === "pending" ? `<span class="pill pill--wait">Awaiting you</span>` : s === "approved" ? `<span class="pill pill--done">Approved</span>`
       : s === "estimate" ? `<span class="pill pill--live">Saved estimate</span>` : `<span class="pill pill--off">Expired</span>`;
     shell("quotes", `
-      <div class="page-h"><div><p class="eyebrow">Quotes</p><h1>Your quotes</h1><p>Prices include metal, casting and finishing as described in each quote.</p></div></div>
+      <div class="page-h"><div><p class="eyebrow">Quotes</p><h1>Purchase history</h1><p>Prices include metal, casting and finishing as described in each quote.</p></div></div>
       <div class="qlist">${QUOTES.map(q => `
         <article class="quote${q.status === "pending" ? " is-pending" : ""}">
           <div class="quote__piece"><b>${esc(q.piece)}</b><span>${q.code}${q.order ? " · " + q.order : ""}</span></div>

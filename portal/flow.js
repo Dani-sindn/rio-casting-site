@@ -41,10 +41,10 @@ window.RioFlow = (api) => {
     cad: { name: "", file: "", size: 0, vol: "" }, // CAD file
     img: "", metal: "", opt: {},
     piece: "", size: "", desc: "",
-    plan: "qty", qty: 1, unit: "Unit", perSet: 2, budget: ""
+    qty: 1, unit: "Unit", perSet: 2
   });
-  const F = { mode: "", items: [], d: blank(), edit: -1, done: null, q: "" };
-  const reset = mode => { F.mode = mode; F.items = []; F.d = blank(); F.edit = -1; F.done = null; F.q = ""; F.last = ""; };
+  const F = { mode: "", items: [], d: blank(), edit: -1, done: null, q: "", all: false };
+  const reset = mode => { F.mode = mode; F.items = []; F.d = blank(); F.edit = -1; F.done = null; F.q = ""; F.all = false; F.last = ""; };
   const copy = d => JSON.parse(JSON.stringify(d));
 
   /* --------------------------------------------------------------- numbers */
@@ -197,12 +197,14 @@ window.RioFlow = (api) => {
     <div class="up${F.d.img ? " has-img" : ""}" id="up">
       ${F.d.img
         ? `<figure class="up__pv"><img src="${F.d.img}" alt="Your photo" /></figure>`
-        : `<span class="up__ic">${ic("i-camera")}</span>`}
+        : `<label class="up__ic" title="Take a picture">${ic("i-camera")}<span class="sr">Take a picture</span><input type="file" accept="image/*" capture="environment" class="sr" data-img /></label>`}
       <div class="up__t"><b>${F.d.img ? "Photo added" : title}</b><span>${F.d.img ? "It stays on this device for now." : hint}</span></div>
       <div class="up__acts">
-        <label class="btn btn--line btn--sm">${ic("i-upload")}${F.d.img ? "Replace" : "Upload photo"}<input type="file" accept="image/*" class="sr" data-img /></label>
-        <label class="btn btn--line btn--sm">${ic("i-camera")}Take a picture<input type="file" accept="image/*" capture="environment" class="sr" data-img /></label>
-        ${F.d.img ? `<button type="button" class="btn btn--line btn--sm" id="upClear">${ic("i-trash")}Remove</button>` : ""}
+        ${F.d.img
+          ? `<label class="btn btn--line btn--sm">${ic("i-upload")}Replace<input type="file" accept="image/*" class="sr" data-img /></label>
+             <button type="button" class="btn btn--line btn--sm" id="upClear">${ic("i-trash")}Remove</button>`
+          : `<label class="btn btn--line btn--sm">${ic("i-upload")}Upload photo<input type="file" accept="image/*" class="sr" data-img /></label>
+             <label class="btn btn--line btn--sm">${ic("i-camera")}Take a picture<input type="file" accept="image/*" capture="environment" class="sr" data-img /></label>`}
       </div>
     </div>`;
   function bindUpload(rerender) {
@@ -292,10 +294,18 @@ window.RioFlow = (api) => {
             <div class="molds" id="molds" role="listbox" aria-label="Your molds"></div>`;
           const list = () => {
             const q = F.q.trim().toLowerCase().replace(/^rc-?/, "");
-            const hits = q ? MOLDS.filter(m => m.name.toLowerCase().includes(q) || m.rc.toLowerCase().replace("rc-", "").startsWith(q)) : MOLDS;
-            $("#mMsg").textContent = q ? (hits.length ? `${hits.length} of your molds match “${F.q.trim()}”.` : "") : `All your molds · ${MOLDS.length}`;
-            $("#molds").innerHTML = hits.length ? hits.map(moldCard).join("")
-              : `<div class="empty"><b>No mold matches “${esc(F.q.trim())}”.</b><span>Check the name or number, or start a new mold.</span></div>`;
+            $("#mAll").setAttribute("aria-pressed", String(F.all && !q));
+            if (!q && !F.all) {
+              // Nothing listed until they search or ask for all; keep the one already picked in view
+              $("#mMsg").textContent = d.mold ? "Your pick" : "";
+              $("#molds").innerHTML = d.mold ? moldCard(d.mold)
+                : `<div class="empty">${ic("i-search")}<b>Find your mold</b><span>Search by name or RC number, or open All my molds.</span></div>`;
+            } else {
+              const hits = q ? MOLDS.filter(m => m.name.toLowerCase().includes(q) || m.rc.toLowerCase().replace("rc-", "").startsWith(q)) : MOLDS;
+              $("#mMsg").textContent = q ? (hits.length ? `${hits.length} of your molds match “${F.q.trim()}”.` : "") : `All your molds · ${MOLDS.length}`;
+              $("#molds").innerHTML = hits.length ? hits.map(moldCard).join("")
+                : `<div class="empty"><b>No mold matches “${esc(F.q.trim())}”.</b><span>Check the name or number, or open All my molds.</span></div>`;
+            }
             $$("[data-rc]").forEach(b => b.addEventListener("click", () => {
               d.mold = MOLDS.find(m => m.rc === b.dataset.rc);
               if (!d.piece) d.piece = d.mold.type;
@@ -304,7 +314,7 @@ window.RioFlow = (api) => {
             }));
           };
           $("#mQ").addEventListener("input", e => { F.q = e.target.value; list(); });
-          $("#mAll").addEventListener("click", () => { F.q = ""; $("#mQ").value = ""; list(); });
+          $("#mAll").addEventListener("click", () => { F.all = !F.all || !!F.q.trim(); F.q = ""; $("#mQ").value = ""; list(); });
           list();
         }
       } else {
@@ -464,17 +474,14 @@ window.RioFlow = (api) => {
   }
 
   /* --------------------------------------------------------- 5 · quantity */
+  // The client's photo of the piece, or its piece icon
+  const media = d => d.img ? `<img src="${d.img}" alt="" />` : ic("i-p-" + slug(d.piece || "Other"));
   function stepQty() {
     const d = F.d;
     frame("qty", `
       <h1 class="fq">How many?</h1>
       <div class="qgrid">
         <div class="stack2">
-          <div class="field"><span class="lbl">Plan by</span>
-            <div class="seg seg--lg" role="group" aria-label="Plan by">
-              <button type="button" data-plan="qty" aria-pressed="${d.plan === "qty"}">Quantity</button>
-              <button type="button" data-plan="budget" aria-pressed="${d.plan === "budget"}">Budget</button>
-            </div></div>
           <div class="field"><span class="lbl">Sold as</span>
             <div class="qrow">
               <div class="seg seg--lg" role="group" aria-label="Unit or set">${["Unit", "Set"].map(u => `<button type="button" data-unit="${u}" aria-pressed="${d.unit === u}">${u}s</button>`).join("")}</div>
@@ -487,10 +494,6 @@ window.RioFlow = (api) => {
         </div>
         <aside class="tot" id="tot"></aside>
       </div>`, stdFoot());
-    $$("[data-plan]").forEach(b => b.addEventListener("click", () => {
-      if (b.disabled) return;
-      d.plan = b.dataset.plan; $$("[data-plan]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); plan();
-    }));
     $$("[data-unit]").forEach(b => b.addEventListener("click", () => {
       d.unit = b.dataset.unit; $$("[data-unit]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
       $("#perSet").hidden = d.unit !== "Set"; plan();
@@ -501,55 +504,36 @@ window.RioFlow = (api) => {
     plan();
   }
   function plan() {
-    const d = F.d, c = calc(d), box = $("#plan");
-    const canBudget = c.per != null;
-    const bb = $('[data-plan="budget"]');
-    bb.disabled = !canBudget;
-    bb.title = canBudget ? "" : "Budget needs a precious metal and the model's weight";
-    if (!canBudget && d.plan === "budget") { d.plan = "qty"; $('[data-plan="qty"]').setAttribute("aria-pressed", "true"); bb.setAttribute("aria-pressed", "false"); }
-    const word = d.unit === "Set" ? "sets" : "units";
-    if (d.plan === "qty") {
-      box.innerHTML = `
-        <div class="field"><span class="lbl">Quantity · ${word}</span>
-          <div class="qty">
-            <button type="button" class="step step--lg" data-q="-1" aria-label="One less">${ic("i-minus")}</button>
-            <input id="qV" class="qty__v" inputmode="numeric" pattern="[0-9]*" value="${d.qty}" aria-label="Quantity" />
-            <button type="button" class="step step--lg" data-q="1" aria-label="One more">${ic("i-plus")}</button>
-          </div>
-          <div class="chips chips--quick">${[1, 5, 10, 25, 50, 100].map(n => `<button type="button" class="chip" data-qn="${n}" aria-pressed="${d.qty === n}">${n}</button>`).join("")}</div>
+    const d = F.d, box = $("#plan");
+    box.innerHTML = `
+      <div class="field"><span class="lbl">Quantity · ${d.unit === "Set" ? "sets" : "units"}</span>
+        <div class="qty">
+          <button type="button" class="step step--lg" data-q="-1" aria-label="One less">${ic("i-minus")}</button>
+          <input id="qV" class="qty__v" inputmode="numeric" pattern="[0-9]*" value="${d.qty || ""}" aria-label="Quantity" />
+          <button type="button" class="step step--lg" data-q="1" aria-label="One more">${ic("i-plus")}</button>
         </div>
-        ${canBudget ? "" : `<p class="note">${ic("i-info")}Planning by budget needs a precious metal and the model's weight.</p>`}`;
-      const set = n => { d.qty = Math.max(0, Math.min(9999, n | 0)); $("#qV").value = d.qty || ""; $$("[data-qn]").forEach(x => x.setAttribute("aria-pressed", String(Number(x.dataset.qn) === d.qty))); tot(); refresh("qty"); };
-      $$("[data-q]").forEach(b => b.addEventListener("click", () => set(Math.max(1, d.qty + Number(b.dataset.q)))));
-      $$("[data-qn]").forEach(b => b.addEventListener("click", () => set(Number(b.dataset.qn))));
-      $("#qV").addEventListener("input", e => set(parseInt(e.target.value.replace(/\D/g, ""), 10) || 0));
-    } else {
-      box.innerHTML = `
-        <label class="field"><span class="lbl">Your budget for metal</span>
-          <span class="money"><span>$</span><input id="bV" inputmode="decimal" placeholder="5,000" value="${esc(d.budget)}" /></span></label>
-        <div class="budget" id="bOut"></div>`;
-      const run = () => {
-        const b = num(d.budget), each = c.perUnit, n = b && each ? Math.floor(b / each) : 0;
-        d.qty = n;
-        $("#bOut").innerHTML = !b ? `<p class="fl">Type an amount. We cross it with today's ${metalName(d)} price.</p>`
-          : n < 1 ? `<p class="budget__n budget__n--low">Not enough for one ${d.unit === "Set" ? "set" : "piece"}</p><p class="fl">Each one takes about ${usd(each)} in metal.</p>`
-          : `<p class="budget__n"><b>${n.toLocaleString("en-US")}</b> ${n === 1 ? word.slice(0, -1) : word}</p>
-             <p class="fl">About ${usd(each)} of metal each · ${usd(b - n * each)} left over.</p>`;
-        tot(); refresh("qty");
-      };
-      $("#bV").addEventListener("input", e => { d.budget = e.target.value; run(); });
-      run();
-    }
+        <div class="chips chips--quick">${[1, 5, 10, 25, 50, 100].map(n => `<button type="button" class="chip" data-qn="${n}" aria-pressed="${d.qty === n}">${n}</button>`).join("")}</div>
+      </div>`;
+    const set = n => { d.qty = Math.max(0, Math.min(9999, n | 0)); $("#qV").value = d.qty || ""; $$("[data-qn]").forEach(x => x.setAttribute("aria-pressed", String(Number(x.dataset.qn) === d.qty))); tot(); refresh("qty"); };
+    $$("[data-q]").forEach(b => b.addEventListener("click", () => set(Math.max(1, d.qty + Number(b.dataset.q)))));
+    $$("[data-qn]").forEach(b => b.addEventListener("click", () => set(Number(b.dataset.qn))));
+    $("#qV").addEventListener("input", e => set(parseInt(e.target.value.replace(/\D/g, ""), 10) || 0));
     tot(); refresh("qty");
   }
   function tot() {
     const d = F.d, c = calc(d), box = $("#tot");
     if (!box) return;
+    const set = d.unit === "Set";
     box.innerHTML = `
+      <figure class="tot__media${set ? " is-set" : ""}" style="--sw:${swOf(d)}">
+        ${set ? `<span class="tot__stack" aria-hidden="true"><i>${media(d)}</i><i>${media(d)}</i></span>` : ""}
+        <span class="tot__img">${media(d)}</span>
+        <figcaption>${set ? `Set of ${d.perSet}` : "1 unit"}</figcaption>
+      </figure>
       <div class="swatch swatch--s" style="--sw:${swOf(d)}"><span><small>${esc(itemRef(d))}</small><b>${esc(itemName(d))}</b></span></div>
       <dl class="kv2">
         <div><dt>Metal</dt><dd>${esc(metalName(d))}</dd></div>
-        <div><dt>Piece</dt><dd>${esc(pieceText(d))}</dd></div>
+        <div><dt>Description</dt><dd>${esc(pieceText(d))}</dd></div>
         ${c.g ? `<div><dt>Metal per piece</dt><dd>${weight(c.g)}</dd></div>` : ""}
         <div><dt>Quantity</dt><dd>${d.qty ? qtyText(d) : "—"}</dd></div>
       </dl>
@@ -557,7 +541,6 @@ window.RioFlow = (api) => {
   }
 
   /* ----------------------------------------------------------- 6 · review */
-  const media = d => d.img ? `<img src="${d.img}" alt="" />` : ic("i-p-" + slug(d.piece || "Other"));
   function stepReview() {
     const mine = api.signedIn();
     const rows = F.items.map((d, i) => {
@@ -570,7 +553,7 @@ window.RioFlow = (api) => {
             <h3>${esc(itemName(d))}</h3>
             <ul class="item__specs">
               <li><span>Metal</span><b>${esc(metalName(d))}</b></li>
-              <li><span>Piece</span><b>${esc(pieceText(d))}</b></li>
+              <li><span>Description</span><b>${esc(pieceText(d))}</b></li>
               <li><span>Quantity</span><b>${qtyText(d)}</b></li>
               ${c.g ? `<li><span>Per piece</span><b>${weight(c.g)}</b></li>` : ""}
               <li><span>Metal value</span><b>${c.total != null ? usd(c.total) : c.m && !c.m.spot ? "On quote" : "On review"}</b></li>
@@ -610,10 +593,18 @@ window.RioFlow = (api) => {
     $$("[data-add]").forEach(b => b.addEventListener("click", () => { F.d = blank(); F.edit = -1; go("source"); }));
     $$("[data-edit]").forEach(b => b.addEventListener("click", () => { const i = Number(b.dataset.edit); F.d = copy(F.items[i]); F.edit = i; go("model"); }));
     $$("[data-del]").forEach(b => b.addEventListener("click", () => {
-      const i = Number(b.dataset.del);
-      F.items.splice(i, 1);
-      if (F.edit === i) { F.edit = -1; F.d = blank(); } else if (F.edit > i) F.edit--;
-      toast("Item removed"); stepReview();
+      const i = Number(b.dataset.del), act = b.closest(".item__act");
+      act.classList.add("is-ask");
+      act.innerHTML = `<p class="item__ask">Remove this item?</p>
+        <button type="button" class="btn btn--line btn--sm" data-keep>Keep it</button>
+        <button type="button" class="btn btn--danger btn--sm" data-yes>${ic("i-trash")}Yes, remove</button>`;
+      $("[data-keep]", act).addEventListener("click", stepReview);
+      $("[data-yes]", act).addEventListener("click", () => {
+        F.items.splice(i, 1);
+        if (F.edit === i) { F.edit = -1; F.d = blank(); } else if (F.edit > i) F.edit--;
+        toast("Item removed"); stepReview();
+      });
+      $("[data-keep]", act).focus();
     }));
     const s = $("#fSubmit"); if (s) s.addEventListener("click", () => place("order"));
     const v = $("#fSave"); if (v) v.addEventListener("click", () => place("quote"));
