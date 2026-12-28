@@ -2,6 +2,8 @@
    Rio Casting — client portal: order and quote flows
    One step engine for both paths:
      From (Mold · Wax · CAD) → Model → Metal → Piece → Quantity → Review → Done
+   CAD adds a Service step (existing or new CAD; only casting, finish or wax) and
+   skips what that service doesn't need. See stepsOf().
    Metals, karats, colors and densities come from the shared catalog
    (assets/js/catalog.js); prices from the reference feed (assets/js/prices.js).
    Prototype: photos and files stay in this browser tab, nothing is uploaded.
@@ -25,11 +27,23 @@ window.RioFlow = (api) => {
     { rc: "RC-40210", name: "Cuban link bracelet", type: "Bracelet", wax: 2.4, last: "Jun 2026" }
   ];
 
-  const STEPS = ["source", "model", "metal", "piece", "qty", "review"];
+  // CAD services. Wax is a print only: no metal.
+  const SERVICES = [
+    { id: "casting", icon: "i-cast", t: "Only casting", k: "Cast in your metal, as it comes out of the mold" },
+    { id: "finish", icon: "i-finish", t: "Finish", k: "Cast, then cleaned and polished" },
+    { id: "wax", icon: "i-wax", t: "Wax", k: "Printed in wax only, no metal" }
+  ];
+  const newCad = d => d.source === "cad" && d.cad.kind === "new";
+  const waxOnly = d => d.source === "cad" && d.cad.service === "wax";
+  // An existing CAD already defines the piece, unless we also finish it (size and adjustments)
+  const noPiece = d => d.source === "cad" && d.cad.kind === "existing" && (d.cad.service === "casting" || d.cad.service === "wax");
+  const stepsOf = d => ["source", d.source === "cad" && "service", "model", !waxOnly(d) && "metal", !noPiece(d) && "piece", "qty", "review"].filter(Boolean);
+  const serviceName = d => d.source === "cad" ? (SERVICES.find(x => x.id === d.cad.service) || { t: "" }).t : "";
+  const WAX_SW = "linear-gradient(115deg,#F6E3DC 0%,#DFA493 46%,#F3D3C8 74%,#CF8F7D 100%)";
   const SOURCES = [
     { id: "mold", icon: "i-cast", t: "Mold", k: "A mold we keep for you, or a new one" },
     { id: "wax", icon: "i-wax", t: "Wax", k: "Your printed or carved wax model" },
-    { id: "cad", icon: "i-cad", t: "CAD", k: "A 3D file we print and cast" }
+    { id: "cad", icon: "i-cad", t: "CAD", k: "Your 3D file, or one we design for you" }
   ];
   const slug = s => s.toLowerCase().replace(/[^a-z]+/g, "-").replace(/-$/, "");
 
@@ -38,7 +52,7 @@ window.RioFlow = (api) => {
     source: "", kind: "existing", mold: null,
     nm: { name: "", g: "", mat: "Wax" },          // new mold
     wax: { name: "", g: "", u: "g" },             // wax model
-    cad: { name: "", file: "", size: 0, vol: "" }, // CAD file
+    cad: { kind: "", service: "", name: "", file: "", size: 0, vol: "" }, // CAD file, or the design we make
     img: "", metal: "", opt: {},
     piece: "", size: "", desc: "",
     qty: 1, unit: "Unit", perSet: 2
@@ -61,7 +75,7 @@ window.RioFlow = (api) => {
   const volOf = d => {
     if (d.source === "mold") return d.kind === "existing" ? (d.mold ? d.mold.wax : 0) : num(d.nm.g) / modelSG(d);
     if (d.source === "wax") return num(d.wax.g) * (d.wax.u === "dwt" ? C.G_PER_DWT : 1);
-    if (d.source === "cad") return num(d.cad.vol) / 1000;
+    if (d.source === "cad") return newCad(d) ? 0 : num(d.cad.vol) / 1000;
     return 0;
   };
   function calc(d) {
@@ -76,59 +90,67 @@ window.RioFlow = (api) => {
     return out;
   }
   const swOf = d => {
+    if (waxOnly(d)) return WAX_SW;
     const m = metalOf(d); if (!m) return "";
     const lib = C.METALS.find(x => x.id === m.id).sw;
     return typeof m.sw === "function" ? (m.sw(d.opt) || lib) : lib;
   };
   const metalName = d => {
+    if (waxOnly(d)) return "Wax print";
     const m = metalOf(d); if (!m) return "";
     const parts = m.opts.map(o => d.opt[o.key]).filter(Boolean);
     if (!m.opts.length && m.label) parts.push(m.label());
     return m.id === "karat-gold" && parts.length ? `${parts.join(" ")} gold` : [m.name, ...parts].join(" · ");
   };
   const itemName = d => d.source === "mold" ? (d.kind === "existing" ? (d.mold ? d.mold.name : "") : d.nm.name.trim())
-    : d.source === "wax" ? d.wax.name.trim() || "Wax model" : d.cad.name.trim() || d.cad.file || "CAD model";
+    : d.source === "wax" ? d.wax.name.trim() || "Wax model" : d.cad.name.trim() || d.cad.file || (newCad(d) ? "New design" : "CAD model");
   const itemRef = d => d.source === "mold" ? (d.kind === "existing" ? `Mold ${d.mold ? d.mold.rc : ""}` : "New mold · number on arrival")
-    : d.source === "wax" ? "From wax" : `From CAD${d.cad.file ? " · " + d.cad.file : ""}`;
+    : d.source === "wax" ? "From wax" : newCad(d) ? "CAD request · we design it" : `Existing CAD${d.cad.file ? " · " + d.cad.file : ""}`;
   const pieceText = d => d.piece === "Ring" ? `Ring · size ${d.size} US` : d.piece;
   const qtyText = d => d.unit === "Set" ? `${d.qty} ${d.qty === 1 ? "set" : "sets"} of ${d.perSet}` : `${d.qty} ${d.qty === 1 ? "unit" : "units"}`;
 
+  // What the price line says when there is no number yet
+  const onQuote = d => waxOnly(d) || newCad(d) || !!(metalOf(d) && !metalOf(d).spot);
+  // A design request needs something to work from: a photo, a file or a description
+  const descNeeded = d => ["Custom piece", "Other"].includes(d.piece) || (newCad(d) && !d.img && !d.cad.file);
+
   const valid = {
     source: d => !!d.source,
+    service: d => !!d.cad.kind && !!d.cad.service,
     model: d => d.source === "mold" ? (d.kind === "existing" ? !!d.mold : !!d.nm.name.trim())
       : d.source === "wax" ? !!(d.wax.name.trim() || d.img || num(d.wax.g))
-      : d.source === "cad" ? !!(d.cad.file || d.cad.name.trim()) : false,
+      : d.source === "cad" ? !!(d.cad.file || d.cad.name.trim() || (newCad(d) && d.img)) : false,
     metal: d => { const m = metalOf(d); return !!m && optsDone(m, d); },
-    piece: d => !!d.piece && (d.piece === "Ring" ? !!d.size : !["Custom piece", "Other"].includes(d.piece) || !!d.desc.trim()),
+    piece: d => !!d.piece && (d.piece !== "Ring" || !!d.size) && (!descNeeded(d) || !!d.desc.trim()),
     qty: d => d.qty >= 1,
     review: () => F.items.length > 0
   };
   const label = s => s === "model" ? ({ mold: "Mold", wax: "Wax", cad: "CAD" }[F.d.source] || "Model")
-    : { source: "From", metal: "Metal", piece: "Piece", qty: "Quantity", review: "Review" }[s];
+    : { source: "From", service: "Service", metal: "Metal", piece: "Piece", qty: "Quantity", review: "Review" }[s];
 
   /* ------------------------------------------------------------------ frame */
   const go = step => { location.hash = `#/${F.mode}/${step}`; };
   const ic = (id, cls = "") => `<svg class="${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
 
   function frame(step, inner, foot) {
-    const i = STEPS.indexOf(step);
+    const steps = stepsOf(F.d), i = steps.indexOf(step);
     const what = F.mode === "order" ? "order" : "quote";
     const title = F.edit > -1 && step !== "review" ? "Edit item" : F.mode === "order" ? "New order" : "Quote estimate";
     api.page(`
       <div class="flow" data-step="${step}">
         <div class="fh">
           <div class="fh__row">
-            <p class="fh__t"><b>${title}</b><span>Step ${i + 1} of ${STEPS.length} · ${label(step)}</span></p>
+            <p class="fh__t"><b>${title}</b><span>Step ${i + 1} of ${steps.length} · ${label(step)}</span></p>
             <button class="fh__x" type="button" id="fCancel">${ic("i-close")}<span>Cancel ${what}</span></button>
           </div>
-          <ol class="prog" aria-label="Steps">${STEPS.map((s, k) =>
+          <ol class="prog" aria-label="Steps">${steps.map((s, k) =>
             `<li class="${k < i ? "is-done" : k === i ? "is-on" : ""}"${k === i ? ' aria-current="step"' : ""}><span>${label(s)}</span></li>`).join("")}</ol>
         </div>
         <div class="fb">${inner}</div>
         <div class="ff"><div class="ff__in">${foot}</div></div>
       </div>`, { flow: true, title: `${title} — ${label(step)}` });
     $("#fCancel").addEventListener("click", cancel);
-    $$("[data-back]").forEach(b => b.addEventListener("click", () => history.length > 1 ? history.back() : go(STEPS[Math.max(0, i - 1)])));
+    $$("[data-back]").forEach(b => b.addEventListener("click", () => history.length > 1 ? history.back() : go(steps[Math.max(0, i - 1)])));
     $$("[data-next]").forEach(b => b.addEventListener("click", () => next(step)));
     refresh(step);
   }
@@ -145,8 +167,9 @@ window.RioFlow = (api) => {
     if (s) {
       const d = F.d, bits = [];
       if (d.source && valid.model(d)) bits.push(esc(itemName(d)));
+      if (serviceName(d)) bits.push(esc(serviceName(d)));
       if (valid.metal(d)) bits.push(esc(metalName(d)));
-      if (d.piece && STEPS.indexOf(step) > 3) bits.push(esc(pieceText(d)));
+      if (d.piece && ["qty", "review"].includes(step)) bits.push(esc(pieceText(d)));
       s.innerHTML = bits.join(" · ");
     }
   }
@@ -159,7 +182,8 @@ window.RioFlow = (api) => {
       if (isNew) { F.items.push(it); F.edit = F.items.length - 1; } else F.items[F.edit] = it;
       toast(isNew ? "Item added" : "Item updated");
     }
-    go(STEPS[STEPS.indexOf(step) + 1]);
+    const steps = stepsOf(F.d);
+    go(steps[steps.indexOf(step) + 1]);
   }
 
   function cancel() {
@@ -188,11 +212,51 @@ window.RioFlow = (api) => {
       if (F.d.source !== b.dataset.src) { const keep = F.d; F.d = blank(); F.d.qty = keep.qty; F.d.source = b.dataset.src; }
       $$("[data-src]").forEach(x => x.setAttribute("aria-checked", String(x === b)));
       refresh("source");
-      setTimeout(() => go("model"), 220); // one tap is enough on a tablet
+      setTimeout(() => go(stepsOf(F.d)[1]), 220); // one tap is enough on a tablet
     }));
   }
 
-  /* ------------------------------------------------------------ 2 · model */
+  /* ---------------------------------------------------- 2 · service (CAD) */
+  // Existing or new CAD first, then what we do with it
+  function stepService() {
+    const c = F.d.cad;
+    const card = (o, on, attr) => `
+      <button type="button" class="choice__o" role="radio" aria-checked="${on}" ${attr}="${o.id}">
+        <span class="choice__ic">${ic(o.icon)}</span>
+        <b>${o.t}</b><small>${o.k}</small>
+        <i class="choice__tick">${ic("i-check")}</i>
+      </button>`;
+    frame("service", `
+      <h1 class="fq">Do you have a CAD?</h1>
+      <div class="choice choice--two" role="radiogroup" aria-label="CAD">
+        ${[{ id: "existing", icon: "i-cad", t: "Existing CAD", k: "You have the 3D file ready" },
+           { id: "new", icon: "i-sketch", t: "Request a CAD", k: "We design it from your references" }]
+          .map(o => card(o, c.kind === o.id, "data-ck")).join("")}
+      </div>
+      <section class="svc" id="svc"${c.kind ? "" : " hidden"}>
+        <h2 class="fq fq--s">What do you need?</h2>
+        <div class="choice choice--svc" role="radiogroup" aria-label="Service">
+          ${SERVICES.map(o => card(o, c.service === o.id, "data-svc")).join("")}
+        </div>
+      </section>`, stdFoot());
+    const tidy = () => { // drop answers the new path doesn't ask for
+      if (waxOnly(F.d)) { F.d.metal = ""; F.d.opt = {}; }
+      if (noPiece(F.d)) { F.d.piece = ""; F.d.size = ""; }
+      if (noPiece(F.d) && waxOnly(F.d)) F.d.desc = "";
+    };
+    const pick = (attr, b) => $$(`[${attr}]`).forEach(x => x.setAttribute("aria-checked", String(x === b)));
+    $$("[data-ck]").forEach(b => b.addEventListener("click", () => {
+      c.kind = b.dataset.ck; tidy(); pick("data-ck", b);
+      $("#svc").hidden = false; refresh("service");
+      $("#svc").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }));
+    $$("[data-svc]").forEach(b => b.addEventListener("click", () => {
+      c.service = b.dataset.svc; tidy(); pick("data-svc", b); refresh("service");
+      setTimeout(() => go("model"), 220);
+    }));
+  }
+
+  /* ------------------------------------------------------------ 3 · model */
   const uploadBox = (title, hint) => `
     <div class="up${F.d.img ? " has-img" : ""}" id="up">
       ${F.d.img
@@ -255,18 +319,27 @@ window.RioFlow = (api) => {
           ${uploadBox("Add a photo of the wax", "Upload one or take it now.")}
         </div>`;
     } else {
-      inner = `
+      const nw = newCad(d), has = !!d.cad.file;
+      const fileBox = `
+            <div class="file${has ? " has-file" : ""}">
+              <span class="file__ic">${ic("i-file")}</span>
+              <span class="file__t"><b>${has ? esc(d.cad.file) : nw ? "Reference file" : "No file yet"}</b><small>${has ? (d.cad.size / 1048576).toFixed(1) + " MB" : nw ? "Optional: STL, 3DM or PDF" : "Your 3D model"}</small></span>
+              <label class="btn btn--line btn--sm">${ic("i-upload")}${has ? "Replace" : "Choose file"}<input type="file" class="sr" id="cFile" accept=".stl,.3dm,.obj,.step,.stp,.ply${nw ? ",.pdf" : ""}" /></label>
+            </div>`;
+      const nameBox = `<label class="field"><span class="lbl">${nw ? "What should we design?" : "What is it?"}</span><input id="cName" maxlength="60" placeholder="${nw ? "e.g. Oval halo ring" : "e.g. Pavé band"}" value="${esc(d.cad.name)}" /></label>`;
+      inner = nw ? `
+        <h1 class="fq">Show us your references</h1>
+        <p class="fl">A sketch, a photo or a similar piece. We design the CAD from them.</p>
+        <div class="two">
+          <div class="stack2">${nameBox}${fileBox}</div>
+          ${uploadBox("Add a sketch or photo", "Upload one or take it now.")}
+        </div>` : `
         <h1 class="fq">Upload your CAD file</h1>
-        <p class="fl">STL, 3DM, OBJ or STEP. Add the model's volume if you have it, for the estimate.</p>
+        <p class="fl">STL, 3DM, OBJ or STEP. ${waxOnly(d) ? "We print it in wax." : "Add the model's volume if you have it, for the estimate."}</p>
         <div class="two">
           <div class="stack2">
-            <div class="file${d.cad.file ? " has-file" : ""}">
-              <span class="file__ic">${ic("i-file")}</span>
-              <span class="file__t"><b>${d.cad.file ? esc(d.cad.file) : "No file yet"}</b><small>${d.cad.file ? (d.cad.size / 1048576).toFixed(1) + " MB" : "Your 3D model"}</small></span>
-              <label class="btn btn--line btn--sm">${ic("i-upload")}${d.cad.file ? "Replace" : "Choose file"}<input type="file" class="sr" id="cFile" accept=".stl,.3dm,.obj,.step,.stp,.ply" /></label>
-            </div>
-            <label class="field"><span class="lbl">What is it?</span><input id="cName" maxlength="60" placeholder="e.g. Pavé band" value="${esc(d.cad.name)}" /></label>
-            <label class="field"><span class="lbl">Model volume <em>mm³, optional</em></span><input id="cVol" inputmode="decimal" placeholder="e.g. 380" value="${esc(d.cad.vol)}" /></label>
+            ${fileBox}${nameBox}
+            ${waxOnly(d) ? "" : `<label class="field"><span class="lbl">Model volume <em>mm³, optional</em></span><input id="cVol" inputmode="decimal" placeholder="e.g. 380" value="${esc(d.cad.vol)}" /></label>`}
           </div>
           ${uploadBox("Add a render (optional)", "A picture helps us check the file.")}
         </div>`;
@@ -349,12 +422,12 @@ window.RioFlow = (api) => {
         rerender();
       });
       $("#cName").addEventListener("input", e => { d.cad.name = e.target.value; refresh("model"); });
-      $("#cVol").addEventListener("input", e => { d.cad.vol = e.target.value; });
+      const v = $("#cVol"); if (v) v.addEventListener("input", e => { d.cad.vol = e.target.value; });
       bindUpload(rerender);
     }
   }
 
-  /* ------------------------------------------------------------ 3 · metal */
+  /* ------------------------------------------------------------ 4 · metal */
   const spotLine = m => {
     if (!m.spot) return "Priced on quote";
     const s = PR.get()[m.spot];
@@ -413,17 +486,19 @@ window.RioFlow = (api) => {
     const d = F.d, box = $("#est"), m = metalOf(d);
     if (!box || !m) return;
     const input = d.source === "wax" ? { id: "eW", label: "Wax weight", val: d.wax.g, unit: d.wax.u }
+      : newCad(d) ? null
       : d.source === "cad" ? { id: "eV", label: "Model volume", val: d.cad.vol, unit: "mm³" }
       : d.kind === "new" ? { id: "eN", label: "Master weight", val: d.nm.g, unit: "g" } : null;
     box.innerHTML = `
       <p class="est__k">${ic("i-c-weight")}Casting estimate</p>
       ${input ? `<label class="est__in"><span>${input.label}</span><span class="unitin unitin--d"><input id="${input.id}" inputmode="decimal" placeholder="0.00" value="${esc(input.val)}" /><span class="unitin__u">${input.unit}</span></span></label>`
-        : `<p class="est__row"><span>Mold ${d.mold.rc} wax</span><b>${weight(d.mold.wax)}</b></p>`}
+        : newCad(d) ? "" : `<p class="est__row"><span>Mold ${d.mold.rc} wax</span><b>${weight(d.mold.wax)}</b></p>`}
       <div id="estOut"></div>
       <p class="est__fine">By density and today's reference price. Sprues add weight; casting, labor and finishing are quoted by Río.</p>`;
     const out = () => {
       const c = calc(d);
       $("#estOut").innerHTML = !optsDone(m, d) ? `<p class="est__wait">Choose ${m.opts.find(o => !d.opt[o.key]).label.toLowerCase()} to see the estimate.</p>`
+        : newCad(d) ? `<p class="est__wait">We send you the weight and price with your design.</p>`
         : !c.g ? `<p class="est__wait">Add the ${input ? input.label.toLowerCase() : "weight"} to see the metal it takes.</p>`
         : `<p class="est__row"><span>Metal per piece</span><b>${weight(c.g)}</b></p>
            <p class="est__row est__row--big"><span>Metal value per piece</span><b>${c.per != null ? usd(c.per) : m.spot ? "—" : "On quote"}</b></p>`;
@@ -435,7 +510,7 @@ window.RioFlow = (api) => {
     out();
   }
 
-  /* ------------------------------------------------------------ 4 · piece */
+  /* ------------------------------------------------------------ 5 · piece */
   function stepPiece() {
     const d = F.d;
     frame("piece", `
@@ -455,27 +530,28 @@ window.RioFlow = (api) => {
   function more(scroll) {
     const d = F.d, box = $("#pMore");
     if (!d.piece) { box.innerHTML = ""; refresh("piece"); return; }
-    if (d.piece === "Ring") {
-      box.innerHTML = `<fieldset class="opt"><legend class="lbl">Ring size · US</legend>
+    const ring = d.piece === "Ring", cad = d.source === "cad";
+    const need = descNeeded(d);
+    const ph = newCad(d) ? "Stones, width, engraving, style… anything that helps us draw it."
+      : { Pendant: "Bail size, chain length, stones…", Earrings: "Backs, posts or hooks, stones…", Bracelet: "Length, clasp, stones…", Necklace: "Length, clasp, stones…" }[d.piece] || "Size, finish, stones, anything we should know…";
+    box.innerHTML = `<div class="stack2">
+      ${ring ? `<fieldset class="opt"><legend class="lbl">Ring size · US</legend>
         <div class="chips chips--sizes" role="radiogroup" aria-label="Ring size">${C.RING_SIZES.map(s =>
-          `<button type="button" class="chip" role="radio" aria-checked="${d.size === s}" data-size="${s}">${s}</button>`).join("")}</div></fieldset>`;
-      $$("[data-size]").forEach(b => b.addEventListener("click", () => {
-        d.size = b.dataset.size; $$("[data-size]").forEach(x => x.setAttribute("aria-checked", String(x === b))); refresh("piece");
-      }));
-    } else {
-      const need = ["Custom piece", "Other"].includes(d.piece);
-      const ph = { Pendant: "Bail size, chain length, stones…", Earrings: "Backs, posts or hooks, stones…", Bracelet: "Length, clasp, stones…", Necklace: "Length, clasp, stones…" }[d.piece] || "Size, finish, stones, anything we should know…";
-      box.innerHTML = `<label class="field"><span class="lbl">Description <em>${need ? "required" : "optional"}</em></span>
-        <textarea id="pDesc" rows="4" maxlength="500" placeholder="${ph}">${esc(d.desc)}</textarea></label>`;
-      $("#pDesc").addEventListener("input", e => { d.desc = e.target.value; refresh("piece"); });
-    }
+          `<button type="button" class="chip" role="radio" aria-checked="${d.size === s}" data-size="${s}">${s}</button>`).join("")}</div></fieldset>` : ""}
+      ${ring && !cad ? "" : `<label class="field"><span class="lbl">${newCad(d) ? "Describe your design" : cad ? "Any adjustment?" : "Description"} <em>${need ? "required" : "optional"}</em></span>
+        <textarea id="pDesc" rows="4" maxlength="500" placeholder="${ph}">${esc(d.desc)}</textarea></label>`}
+    </div>`;
+    $$("[data-size]").forEach(b => b.addEventListener("click", () => {
+      d.size = b.dataset.size; $$("[data-size]").forEach(x => x.setAttribute("aria-checked", String(x === b))); refresh("piece");
+    }));
+    const t = $("#pDesc"); if (t) t.addEventListener("input", e => { d.desc = e.target.value; refresh("piece"); });
     refresh("piece");
     if (scroll && matchMedia("(max-width: 1023px)").matches) box.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
-  /* --------------------------------------------------------- 5 · quantity */
+  /* --------------------------------------------------------- 6 · quantity */
   // The client's photo of the piece, or its piece icon
-  const media = d => d.img ? `<img src="${d.img}" alt="" />` : ic("i-p-" + slug(d.piece || "Other"));
+  const media = d => d.img ? `<img src="${d.img}" alt="" />` : ic(d.piece ? "i-p-" + slug(d.piece) : waxOnly(d) ? "i-wax" : d.source === "cad" ? "i-cad" : "i-p-other");
   function stepQty() {
     const d = F.d;
     frame("qty", `
@@ -491,9 +567,12 @@ window.RioFlow = (api) => {
               </span>
             </div></div>
           <div id="plan"></div>
+          ${noPiece(d) && !waxOnly(d) ? `<label class="field"><span class="lbl">Description <em>optional</em></span>
+            <textarea id="qDesc" rows="3" maxlength="500" placeholder="Anything we should know before casting…">${esc(d.desc)}</textarea></label>` : ""}
         </div>
         <aside class="tot" id="tot"></aside>
       </div>`, stdFoot());
+    const t = $("#qDesc"); if (t) t.addEventListener("input", e => { d.desc = e.target.value; });
     $$("[data-unit]").forEach(b => b.addEventListener("click", () => {
       d.unit = b.dataset.unit; $$("[data-unit]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
       $("#perSet").hidden = d.unit !== "Set"; plan();
@@ -532,15 +611,16 @@ window.RioFlow = (api) => {
       </figure>
       <div class="swatch swatch--s" style="--sw:${swOf(d)}"><span><small>${esc(itemRef(d))}</small><b>${esc(itemName(d))}</b></span></div>
       <dl class="kv2">
-        <div><dt>Metal</dt><dd>${esc(metalName(d))}</dd></div>
-        <div><dt>Description</dt><dd>${esc(pieceText(d))}</dd></div>
+        ${serviceName(d) ? `<div><dt>Service</dt><dd>${esc(serviceName(d))}</dd></div>` : ""}
+        <div><dt>${waxOnly(d) ? "Material" : "Metal"}</dt><dd>${esc(metalName(d))}</dd></div>
+        ${d.piece ? `<div><dt>Description</dt><dd>${esc(pieceText(d))}</dd></div>` : ""}
         ${c.g ? `<div><dt>Metal per piece</dt><dd>${weight(c.g)}</dd></div>` : ""}
         <div><dt>Quantity</dt><dd>${d.qty ? qtyText(d) : "—"}</dd></div>
       </dl>
-      <div class="tot__sum"><span>Estimated metal value</span><b>${c.total != null && d.qty ? usd(c.total) : metalOf(d) && !metalOf(d).spot ? "On quote" : "—"}</b></div>`;
+      <div class="tot__sum"><span>${waxOnly(d) ? "Price" : "Estimated metal value"}</span><b>${c.total != null && d.qty ? usd(c.total) : onQuote(d) ? "On quote" : "—"}</b></div>`;
   }
 
-  /* ----------------------------------------------------------- 6 · review */
+  /* ----------------------------------------------------------- 7 · review */
   function stepReview() {
     const mine = api.signedIn();
     const rows = F.items.map((d, i) => {
@@ -552,11 +632,12 @@ window.RioFlow = (api) => {
             <p class="item__k">${esc(itemRef(d))}</p>
             <h3>${esc(itemName(d))}</h3>
             <ul class="item__specs">
-              <li><span>Metal</span><b>${esc(metalName(d))}</b></li>
-              <li><span>Description</span><b>${esc(pieceText(d))}</b></li>
+              ${serviceName(d) ? `<li><span>Service</span><b>${esc(serviceName(d))}</b></li>` : ""}
+              <li><span>${waxOnly(d) ? "Material" : "Metal"}</span><b>${esc(metalName(d))}</b></li>
+              ${d.piece ? `<li><span>Description</span><b>${esc(pieceText(d))}</b></li>` : ""}
               <li><span>Quantity</span><b>${qtyText(d)}</b></li>
               ${c.g ? `<li><span>Per piece</span><b>${weight(c.g)}</b></li>` : ""}
-              <li><span>Metal value</span><b>${c.total != null ? usd(c.total) : c.m && !c.m.spot ? "On quote" : "On review"}</b></li>
+              <li><span>${waxOnly(d) ? "Price" : "Metal value"}</span><b>${c.total != null ? usd(c.total) : onQuote(d) ? "On quote" : "On review"}</b></li>
             </ul>
             ${d.desc.trim() ? `<p class="item__d">${esc(d.desc.trim())}</p>` : ""}
           </div>
@@ -587,11 +668,11 @@ window.RioFlow = (api) => {
       <button type="button" class="add" data-add>${ic("i-plus")}Add another item</button>
       ${F.items.length ? `
         <div class="grand">
-          <div><span>Estimated metal value${partial ? " · priced items" : ""}</span><b>${known.length ? usd(sum) : "On review"}</b></div>
+          <div><span>Estimated metal value${partial ? " · priced items" : ""}</span><b>${known.length ? usd(sum) : F.items.every(onQuote) ? "On quote" : "On review"}</b></div>
           <p>Metal at today's reference price. Río confirms the final price with casting, labor and finishing${F.mode === "order" ? " before we start" : ""}.</p>
         </div>` : ""}`, foot);
     $$("[data-add]").forEach(b => b.addEventListener("click", () => { F.d = blank(); F.edit = -1; go("source"); }));
-    $$("[data-edit]").forEach(b => b.addEventListener("click", () => { const i = Number(b.dataset.edit); F.d = copy(F.items[i]); F.edit = i; go("model"); }));
+    $$("[data-edit]").forEach(b => b.addEventListener("click", () => { const i = Number(b.dataset.edit); F.d = copy(F.items[i]); F.edit = i; go(stepsOf(F.d)[1]); }));
     $$("[data-del]").forEach(b => b.addEventListener("click", () => {
       const i = Number(b.dataset.del), act = b.closest(".item__act");
       act.classList.add("is-ask");
@@ -615,7 +696,7 @@ window.RioFlow = (api) => {
     if (!F.items.length) return;
     const list = F.items.map(d => {
       const c = calc(d);
-      return { name: itemName(d), metal: metalName(d), piece: pieceText(d), qty: d.qty * c.pcs, value: c.total, img: d.img };
+      return { name: itemName(d), metal: metalName(d) + (serviceName(d) && !waxOnly(d) ? ` · ${serviceName(d)}` : ""), piece: pieceText(d), qty: d.qty * c.pcs, value: c.total, img: d.img };
     });
     const total = list.every(x => x.value != null) ? list.reduce((a, x) => a + x.value, 0) : null;
     const code = kind === "order" ? api.addOrder(list) : api.addQuote(list, total);
@@ -645,27 +726,28 @@ window.RioFlow = (api) => {
           </ol>` : `<p class="done__note">It's in Quotes. Turn it into an order whenever you're ready.</p>`}
         <p class="done__proto">${ic("i-info")}Prototype: no email is sent yet.</p>
         <div class="done__acts">
+          <button class="btn btn--line" type="button" id="fPrint">Print</button>
           <a class="btn btn--line" href="#/home">Back to home</a>
           <a class="btn btn--molten" href="${order ? "#/orders" : "#/quotes"}">${order ? "See my orders" : "See my quotes"} ${ic("i-arrow")}</a>
         </div>
       </div>`, { flow: false, title: order ? "Order placed" : "Quote saved" });
+    $("#fPrint").addEventListener("click", () => window.print());
   }
 
   /* ----------------------------------------------------------------- route */
-  const RENDER = { source: stepSource, model: stepModel, metal: stepMetal, piece: stepPiece, qty: stepQty, review: stepReview };
+  const RENDER = { source: stepSource, service: stepService, model: stepModel, metal: stepMetal, piece: stepPiece, qty: stepQty, review: stepReview };
   function render(mode, step) {
     if (F.mode !== mode || step === "new" || (F.done && step !== "done")) reset(mode);
     if (step === "done") return stepDone();
     if (!RENDER[step]) step = F.last || "source"; // "#/quote" resumes where you left off
     history.replaceState(null, "", `#/${mode}/${step}`);
-    // Never land past a step that isn't finished
-    const want = STEPS.indexOf(step);
-    if (step === "review") {
-      if (!F.items.length) { const k = STEPS.findIndex(s => s !== "review" && !valid[s](F.d)); step = STEPS[k < 0 ? 4 : k]; history.replaceState(null, "", `#/${mode}/${step}`); }
-    } else {
-      const k = STEPS.slice(0, want).findIndex(s => !valid[s](F.d));
-      if (k > -1) { step = STEPS[k]; history.replaceState(null, "", `#/${mode}/${step}`); }
-    }
+    // Never land on a step this path skips, or past one that isn't finished
+    const steps = stepsOf(F.d), open = steps.find(x => x !== "review" && !valid[x](F.d));
+    const want = steps.indexOf(step);
+    let to = step;
+    if (step === "review") { if (!F.items.length) to = open || "qty"; }
+    else if (want < 0 || (open && steps.indexOf(open) < want)) to = open || "qty";
+    if (to !== step) { step = to; history.replaceState(null, "", `#/${mode}/${step}`); }
     F.last = step;
     RENDER[step]();
   }
