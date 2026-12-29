@@ -82,6 +82,8 @@
   // By arrival date: soonest first, then orders without a date yet, then delivered (latest first).
   const byArrival = (a, b) => (a.complete - b.complete) || (a.complete ? b.eta - a.eta
     : (a.eta == null) - (b.eta == null) || (a.eta ?? 0) - (b.eta ?? 0));
+  // By entry: first in, first shown; delivered ones at the end.
+  const byEntry = (a, b) => (!!a.complete - !!b.complete) || a.dates[0] - b.dates[0] || a.code.localeCompare(b.code);
   const bar = o => `<div class="bar" aria-hidden="true">${STAGES.map((_, i) =>
     `<i class="${i < o.stage || o.complete ? "on" : i === o.stage ? "now" : ""}"></i>`).join("")}</div>`;
   const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
@@ -89,7 +91,7 @@
   const orderCard = o => `
     <a class="order" href="#/orders/${o.code}">
       <div class="order__h">
-        <div><p class="order__code">${o.code}</p><h3 class="order__piece">${esc(o.piece)}</h3><p class="order__meta">${esc(o.metal)} · ${o.qty} ${o.qty === 1 ? "piece" : "pieces"}</p></div>
+        <div><p class="order__code">${o.code} · In ${fmt(day(o.dates[0]))}</p><h3 class="order__piece">${esc(o.piece)}</h3><p class="order__meta">${esc(o.metal)} · ${o.qty} ${o.qty === 1 ? "piece" : "pieces"}</p></div>
         ${stagePill(o)}
       </div>
       ${bar(o)}
@@ -265,7 +267,7 @@
     const groups = STATUS_ORDER.map(st => ({ st, list: ORDERS.filter(o => statusOf(o) === st).sort(byArrival) })).filter(g => g.list.length);
     const feed = ORDERS.flatMap(o => o.dates.map((d, i) => ({ o, i, d })))
       .sort((a, b) => b.d - a.d).slice(0, 5)
-      .map(({ o, i, d }) => `<li><span><b>${o.code}</b> · ${STAGES[i]}<small>${fmt(day(d), { weekday: "short", month: "short", day: "numeric" })}</small></span></li>`).join("");
+      .map(({ o, i, d }) => `<li><a href="#/orders/${o.code}"><span><b>${o.code}</b> · ${STAGES[i]}<em>${esc(o.piece.split(" — ")[0])}</em><small>${fmt(day(d), { weekday: "short", month: "short", day: "numeric" })}</small></span><svg aria-hidden="true"><use href="#i-arrow"/></svg></a></li>`).join("");
     shell("home", `
       <div class="page-h">
         <div>
@@ -311,9 +313,9 @@
     document.title = "Orders — Rio Casting Client Portal";
     const statuses = STATUS_ORDER.filter(st => ORDERS.some(o => statusOf(o) === st));
     if (orderFilter !== "all" && !statuses.includes(orderFilter)) orderFilter = "all";
-    const list = (orderFilter === "all" ? ORDERS.slice() : ORDERS.filter(o => statusOf(o) === orderFilter)).sort(byArrival);
+    const list = (orderFilter === "all" ? ORDERS.slice() : ORDERS.filter(o => statusOf(o) === orderFilter)).sort(byEntry);
     shell("orders", `
-      <div class="page-h"><div><p class="eyebrow">Orders</p><h1>Your orders</h1><p>Every piece we're making for you, sorted by arrival date.</p></div></div>
+      <div class="page-h"><div><p class="eyebrow">Orders</p><h1>Your orders</h1><p>Every piece we're making for you, in the order they came in.</p></div></div>
       <div class="filters filters--wrap" role="group" aria-label="Show by status">
         ${[["all", "All", ORDERS.length], ...statuses.map(st => [st, st, ORDERS.filter(o => statusOf(o) === st).length])]
           .map(([k, l, n]) => `<button type="button" data-f="${k}" aria-pressed="${orderFilter === k}">${l} <small>${n}</small></button>`).join("")}

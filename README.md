@@ -65,11 +65,11 @@ El botón "Client login" del header lleva a `portal/`. Es un prototipo navegable
 
 - **Entrada:** primero pregunta si ya es cliente. *Already a member?* → usuario y contraseña (demo: `maria.torres` / `Demo2026`). *Not a member yet* → datos para pedir una cuenta a Río, o cotizar como invitado. El registro en línea queda para cuando el correo funcione en el dominio propio.
 - **Inicio:** dos accesos grandes, **Create an order** y **Estimate your quote**, y debajo los pedidos agrupados por estado (cada grupo abre Orders filtrado).
-- **Orders:** filtro por estado y orden por fecha de llegada. **Quotes** se titula *Purchase history*.
+- **Orders:** filtro por estado; primero las que entraron primero y al final las entregadas. En el inicio, *Latest updates* abre cada orden. **Quotes** se titula *Purchase history*.
 - **Flujo (orden y cotización comparten pasos):** From (Mold · Wax · CAD) → modelo → metal → pieza → cantidad → revisión → confirmación.
   - *Mold:* molde existente (buscador por nombre o número RC; la lista completa solo con "All my molds") o molde nuevo (nombre, foto o tomar foto, peso del modelo maestro opcional).
   - *Wax:* nombre, foto y peso de la cera. 
-  - *CAD:* un paso más, **Service**: *Existing CAD* (sube su archivo STL, 3DM, OBJ o STEP) o *Request a CAD* (sube referencias y Río lo diseña), y qué necesita. Los pasos cambian según el servicio (`stepsOf()` en `portal/flow.js`):
+  - *CAD:* un paso más, **Service**: *Existing CAD* (sube su archivo STL, 3DM, OBJ o STEP desde el dispositivo, o lo escoge en *My files*, los que ya subió; hoy son ejemplos en `FILES`, `portal/flow.js`, con imágenes en `portal/samples/`) o *Request a CAD* (sube referencias y Río lo diseña), y qué necesita. Los pasos cambian según el servicio (`stepsOf()` en `portal/flow.js`):
     - *Only casting:* archivo → metal → cantidad y descripción. Con *Request a CAD* también pregunta la pieza.
     - *Finish:* archivo → metal → pieza (talla o ajustes) → cantidad.
     - *Wax:* solo impresión en cera: archivo → cantidad, sin metal. Con *Request a CAD* también pregunta la pieza.
