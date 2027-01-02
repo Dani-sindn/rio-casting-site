@@ -35,7 +35,6 @@ window.RioFlow = (api) => {
   ];
   const newCad = d => d.source === "cad" && d.cad.kind === "new";
   const waxOnly = d => d.source === "cad" && d.cad.service === "wax";
-  const oldCad = d => d.source === "cad" && d.cad.kind === "existing";
   const oldMold = d => d.source === "mold" && d.kind === "existing";
   // An existing mold or CAD already defines the piece, unless we also finish the CAD (ring size)
   const noPiece = d => oldMold(d) || d.source === "cad" && d.cad.kind === "existing" && (d.cad.service === "casting" || d.cad.service === "wax");
@@ -121,20 +120,20 @@ window.RioFlow = (api) => {
   const pieceText = d => d.piece === "Ring" && d.size ? `Ring · size ${d.size} US` : d.piece;
   // Components of a CAD file that holds more than one piece: A, B, C…
   const letter = i => String.fromCharCode(65 + i);
-  const partsOf = d => oldCad(d) ? d.cad.parts.map((x, i) => ({ k: letter(i), n: x.n.trim(), t: x.t.trim() })).filter(x => x.n || x.t) : [];
+  const partsOf = d => d.source === "cad" ? d.cad.parts.map((x, i) => ({ k: letter(i), n: x.n.trim(), t: x.t.trim() })).filter(x => x.n || x.t) : [];
   const qtyText = d => d.unit === "Set" ? `${d.qty} ${d.qty === 1 ? "set" : "sets"} of ${d.perSet}` : `${d.qty} ${d.qty === 1 ? "unit" : "units"}`;
 
   // What the price line says when there is no number yet
   const onQuote = d => waxOnly(d) || newCad(d) || !!(metalOf(d) && !metalOf(d).spot);
-  // A design request needs something to work from: a photo, a file or a description
-  const descNeeded = d => (["Custom piece", "Other"].includes(d.piece) && !oldCad(d)) || (newCad(d) && !d.img && !d.cad.file);
+  const descNeeded = d => ["Custom piece", "Other"].includes(d.piece) && d.source !== "cad"; // CAD has its Instructions
 
   const valid = {
     source: d => !!d.source,
     service: d => !!d.cad.kind && !!d.cad.service,
     model: d => d.source === "mold" ? (d.kind === "existing" ? !!d.mold : !!d.nm.name.trim())
       : d.source === "wax" ? !!(d.wax.name.trim() || d.img || num(d.wax.g))
-      : d.source === "cad" ? !!(d.cad.file || d.cad.name.trim() || (newCad(d) && d.img)) : false,
+      : d.source === "cad" ? (newCad(d) ? !!(d.img || d.cad.file || d.desc.trim() || partsOf(d).length) // a design needs something to work from
+        : !!(d.cad.file || d.cad.name.trim())) : false,
     metal: d => { const m = metalOf(d); return !!m && optsDone(m, d); },
     piece: d => !!d.piece && (d.piece !== "Ring" || !!d.size) && (!descNeeded(d) || !!d.desc.trim()),
     qty: d => d.qty >= 1,
@@ -362,15 +361,15 @@ window.RioFlow = (api) => {
           <input data-pt="${i}" maxlength="200" placeholder="Description" aria-label="Description of component ${letter(i)}" value="${esc(x.t)}" />
           <button type="button" class="part__x" data-px="${i}" aria-label="Remove component ${letter(i)}"${P.length > 2 ? "" : " hidden"}>${ic("i-trash")}</button>
         </div>`).join("");
-      $$("[data-pn]", box).forEach(el => el.addEventListener("input", () => { P[el.dataset.pn].n = el.value; }));
-      $$("[data-pt]", box).forEach(el => el.addEventListener("input", () => { P[el.dataset.pt].t = el.value; }));
-      $$("[data-px]", box).forEach(el => el.addEventListener("click", () => { P.splice(Number(el.dataset.px), 1); draw(); add.focus(); }));
+      $$("[data-pn]", box).forEach(el => el.addEventListener("input", () => { P[el.dataset.pn].n = el.value; refresh("model"); }));
+      $$("[data-pt]", box).forEach(el => el.addEventListener("input", () => { P[el.dataset.pt].t = el.value; refresh("model"); }));
+      $$("[data-px]", box).forEach(el => el.addEventListener("click", () => { P.splice(Number(el.dataset.px), 1); draw(); refresh("model"); add.focus(); }));
       add.hidden = P.length >= 26;
       if (focus) $(`[data-pn="${P.length - 1}"]`, box).focus();
     };
     add.addEventListener("click", () => { P.push({ n: "", t: "" }); draw(true); });
     $("#cIns").addEventListener("focus", () => { det.open = true; }, { once: true }); // the box unfolds from Instructions
-    $("#cIns").addEventListener("input", e => { F.d.desc = e.target.value; });
+    $("#cIns").addEventListener("input", e => { F.d.desc = e.target.value; refresh("model"); });
     draw();
   }
 
@@ -394,7 +393,7 @@ window.RioFlow = (api) => {
         <p class="fl">A photo and its weight are enough. We use the weight to estimate the metal.</p>
         <div class="two">
           <div class="stack2">
-            <label class="field"><span class="lbl">Description of component</span><input id="wName" maxlength="60" placeholder="e.g. Floral cocktail ring" value="${esc(d.wax.name)}" /></label>
+            <label class="field"><span class="lbl">Description</span><input id="wName" maxlength="60" placeholder="e.g. Floral cocktail ring" value="${esc(d.wax.name)}" /></label>
             <div class="field"><span class="lbl">Wax weight <em>for the estimate</em></span>
               <div class="unitin"><input id="wG" inputmode="decimal" placeholder="0.00" value="${esc(d.wax.g)}" />
                 <div class="seg" role="group" aria-label="Unit">${["g", "dwt"].map(u => `<button type="button" data-wu="${u}" aria-pressed="${d.wax.u === u}">${u}</button>`).join("")}</div></div>
@@ -414,14 +413,25 @@ window.RioFlow = (api) => {
               </div>
             </div>
             <p class="note note--one" id="fOne" role="status">${ic("i-info")}<span>${ONE}</span></p>`;
-      const nameBox = `<label class="field"><span class="lbl">${nw ? "What should we design?" : "Description of component"}</span><input id="cName" maxlength="60" placeholder="${nw ? "e.g. Oval halo ring" : "e.g. Pavé band"}" value="${esc(d.cad.name)}" /></label>`;
+      const nameBox = `<label class="field"><span class="lbl">${nw ? "What should we design?" : "Description"}</span><input id="cName" maxlength="60" placeholder="${nw ? "e.g. Oval halo ring" : "e.g. Pavé band"}" value="${esc(d.cad.name)}" /></label>`;
+      const needIns = nw && !d.img && !has;
+      const insBox = `
+        <section class="ins">
+          <label class="field"><span class="lbl">Instructions <em>${needIns ? "or add a photo or file" : "optional"}</em></span>
+            <textarea id="cIns" rows="3" maxlength="500" placeholder="${nw ? "Stones, width, engraving, style… anything that helps us draw it." : "Finish, stones, adjustments, anything we should know…"}">${esc(d.desc)}</textarea></label>
+          <details class="parts" id="parts"${partsOf(d).length ? " open" : ""}>
+            <summary><span>If your file has more than one piece, please describe</span>${ic("i-plus")}</summary>
+            <div id="pRows"></div>
+            <button type="button" class="btn btn--line btn--sm" id="pAdd">${ic("i-plus")}Add a component</button>
+          </details>
+        </section>`;
       inner = nw ? `
         <h1 class="fq">Show us your references</h1>
         <p class="fl">A sketch, a photo or a similar piece. We design the CAD from them.</p>
         <div class="two">
           <div class="stack2">${nameBox}${fileBox}</div>
           ${uploadBox("Add a sketch or photo", "Upload one or take it now.")}
-        </div>` : `
+        </div>${insBox}` : `
         <h1 class="fq">Upload your CAD file</h1>
         <p class="fl">STL, 3DM, OBJ or JCD. ${waxOnly(d) ? "We print it in wax." : "Add the weight of the wax or resin model if you have it, for the estimate."}</p>
         <div class="two">
@@ -432,16 +442,7 @@ window.RioFlow = (api) => {
                 <div class="seg" role="group" aria-label="Unit">${["g", "dwt"].map(u => `<button type="button" data-cu="${u}" aria-pressed="${d.cad.u === u}">${u}</button>`).join("")}</div></div></div>`}
           </div>
           ${uploadBox("Add a render (optional)", "A picture helps us check the file.")}
-        </div>
-        <section class="ins">
-          <label class="field"><span class="lbl">Instructions <em>optional</em></span>
-            <textarea id="cIns" rows="3" maxlength="500" placeholder="Finish, stones, adjustments, anything we should know…">${esc(d.desc)}</textarea></label>
-          <details class="parts" id="parts"${partsOf(d).length ? " open" : ""}>
-            <summary><span>If your file has more than one piece, please describe</span>${ic("i-plus")}</summary>
-            <div id="pRows"></div>
-            <button type="button" class="btn btn--line btn--sm" id="pAdd">${ic("i-plus")}Add a component</button>
-          </details>
-        </section>`;
+        </div>${insBox}`;
     }
     frame("model", inner, stdFoot());
     const rerender = () => stepModel();
@@ -528,7 +529,7 @@ window.RioFlow = (api) => {
       };
       $("#cFile").addEventListener("change", e => takeFile(e.target.files));
       dropOn($("#drop"), takeFile);
-      if (!newCad(d)) bindParts();
+      bindParts();
       $("#cName").addEventListener("input", e => { d.cad.name = e.target.value; refresh("model"); });
       const g = $("#cG"); if (g) g.addEventListener("input", e => { d.cad.g = e.target.value; });
       $$("[data-cu]").forEach(b => b.addEventListener("click", () => { d.cad.u = b.dataset.cu; $$("[data-cu]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); }));
@@ -642,13 +643,12 @@ window.RioFlow = (api) => {
     if (!d.piece) { box.innerHTML = ""; refresh("piece"); return; }
     const ring = d.piece === "Ring", cad = d.source === "cad";
     const need = descNeeded(d);
-    const ph = newCad(d) ? "Stones, width, engraving, style… anything that helps us draw it."
-      : { Pendant: "Bail size, chain length, stones…", Earrings: "Backs, posts or hooks, stones…", Bracelet: "Length, clasp, stones…", Necklace: "Length, clasp, stones…" }[d.piece] || "Size, finish, stones, anything we should know…";
+    const ph = { Pendant: "Bail size, chain length, stones…", Earrings: "Backs, posts or hooks, stones…", Bracelet: "Length, clasp, stones…", Necklace: "Length, clasp, stones…" }[d.piece] || "Size, finish, stones, anything we should know…";
     box.innerHTML = `<div class="stack2">
       ${ring ? `<fieldset class="opt"><legend class="lbl">Ring size · US</legend>
         <div class="chips chips--sizes" role="radiogroup" aria-label="Ring size">${C.RING_SIZES.map(s =>
           `<button type="button" class="chip" role="radio" aria-checked="${d.size === s}" data-size="${s}">${s}</button>`).join("")}</div></fieldset>` : ""}
-      ${oldCad(d) || (ring && !cad) ? "" : `<label class="field"><span class="lbl">${newCad(d) ? "Describe your design" : d.source === "wax" ? "Notes" : "Description"} <em>${need ? "required" : "optional"}</em></span>
+      ${ring || cad ? "" : `<label class="field"><span class="lbl">${d.source === "wax" ? "Notes" : "Description"} <em>${need ? "required" : "optional"}</em></span>
         <textarea id="pDesc" rows="4" maxlength="500" placeholder="${ph}">${esc(d.desc)}</textarea></label>`}
     </div>`;
     $$("[data-size]").forEach(b => b.addEventListener("click", () => {
@@ -748,9 +748,9 @@ window.RioFlow = (api) => {
               ${c.g ? `<li><span>Per piece</span><b>${weight(c.g)}</b></li>` : ""}
               <li><span>${waxOnly(d) ? "Price" : "Metal value"}</span><b>${c.total != null ? usd(c.total) : onQuote(d) ? "On quote" : "On review"}</b></li>
             </ul>
-            <div class="item__d"><span>Description of component</span><p>${esc([pieceText(d), d.cad.note, !oldCad(d) && d.desc.trim()].filter(Boolean).join(" · ") || itemName(d))}</p></div>
+            <div class="item__d"><span>Description of component</span><p>${esc([pieceText(d), d.cad.note, d.source !== "cad" && d.desc.trim()].filter(Boolean).join(" · ") || itemName(d))}</p></div>
             ${partsOf(d).length ? `<ul class="item__parts">${partsOf(d).map(x => `<li><b>Component ${x.k}</b><span>${esc([x.n, x.t].filter(Boolean).join(" — "))}</span></li>`).join("")}</ul>` : ""}
-            ${oldCad(d) && d.desc.trim() ? `<div class="item__d"><span>Instructions</span><p>${esc(d.desc.trim())}</p></div>` : ""}
+            ${d.source === "cad" && d.desc.trim() ? `<div class="item__d"><span>Instructions</span><p>${esc(d.desc.trim())}</p></div>` : ""}
           </div>
           <div class="item__act">
             <button type="button" class="btn btn--line btn--sm" data-edit="${i}">${ic("i-edit")}Edit</button>

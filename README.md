@@ -75,7 +75,7 @@ El botón "Client login" del header lleva a `portal/`. Es un prototipo navegable
     - *Casting:* archivo → metal → cantidad. Con *Request a CAD* también pregunta la pieza.
     - *Finish:* archivo → metal → pieza (talla) → cantidad.
     - *Wax:* solo impresión en cera: archivo → cantidad, sin metal. Con *Request a CAD* también pregunta la pieza.
-    - En *Existing CAD*, **Instructions** despliega los componentes del archivo (A, B, C…: nombre y descripción) cuando trae más de una pieza.
+    - En las dos pantallas de CAD, **Instructions** despliega los componentes del archivo (A, B, C…: nombre y descripción) cuando trae más de una pieza.
     - Sin peso ni metal (wax, o un CAD por diseñar) el precio sale "On quote".
   - *Metal:* sale de la Material library (mismos 15 metales). Kilate y color según el metal. Al lado, la calculadora de casting weight: peso de metal por pieza y su valor con el precio del día.
   - *Pieza:* Ring pide talla (US 3–13, medias tallas); el resto, una descripción.
