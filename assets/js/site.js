@@ -324,7 +324,7 @@
   };
   onScrollFrame(onCurtain);
 
-  /* ------------------------------------- principle: morphing jewel, scroll-led */
+  /* ------------------------------------- principle: morphing jewel */
   (() => {
     const sec = $("#principle"); if (!sec) return;
     const N = 160, TAU = Math.PI * 2, STILL = reduce || LOW;
@@ -380,20 +380,11 @@
     if (list) list.innerHTML = FORMS.map(f => `<li>${f.name}</li>`).join("");
     const items = list ? $$("li", list) : [];
 
-    // split the manifesto into words so they can be "poured" in as you scroll
-    // one span per word (with its trailing space, so the underline runs across);
-    // statement, paragraphs and closing line are read as one continuous sequence
-    $$(".manifesto__copy .js-words").forEach(el => {
-      const parts = el.textContent.trim().split(/\s+/);
-      el.innerHTML = parts.map((w, i) => `<span class="w">${w}${i < parts.length - 1 ? " " : ""}</span>`).join("");
-    });
-    const words = $$(".manifesto__copy .w");
-
     const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
     const mixHex = (x, y, k) => "rgb(" + hex(x).map((v, i) => Math.round(v + (hex(y)[i] - v) * k)).join(",") + ")";
     const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-    let prog = 0, shown = -1, raf = 0, vis = false;
+    let shown = -1, raf = 0, vis = false;
     const t0 = performance.now();
     function render(now) {
       const t = STILL ? 0 : Math.max(0, now - t0) / 1000;
@@ -418,26 +409,13 @@
         items.forEach((li, x) => li.classList.toggle("is-on", x === cur));
       }
     }
-    function update() {
-      const r = sec.getBoundingClientRect(), span = r.height - innerHeight;
-      prog = span > 0 ? Math.min(1, Math.max(0, -r.top / span)) : 0;
-      const wp = reduce ? 1 : Math.min(1, prog / .9);
-      const lit = Math.round(wp * words.length);
-      if (lit === litShown) return; litShown = lit;
-      words.forEach((w, j) => {
-        w.classList.toggle("is-on", j < lit);
-        w.classList.toggle("is-cur", !reduce && j < lit && j >= lit - 3);
-      });
-    }
-    let last = 0, litShown = -1;
+    let last = 0;
     const loop = (now) => {
       if (now - last >= FRAME_MS - 2) { last = now; render(now); }
       raf = vis && !STILL ? requestAnimationFrame(loop) : 0;
     };
     new IntersectionObserver(([e]) => { vis = e.isIntersecting; if (vis && !raf && !STILL) raf = requestAnimationFrame(loop); }).observe(sec);
-    onScrollFrame(() => { if (!vis && raf === 0 && litShown >= 0) return; update(); if (STILL) render(0); });
-    addEventListener("resize", update);
-    update(); render(performance.now());
+    render(performance.now());
   })();
 
   /* ----------------------------------------------------------------- reveal */

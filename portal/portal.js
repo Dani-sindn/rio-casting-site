@@ -109,11 +109,18 @@
     </div>`;
 
   /* ------------------------------------------------------------------ views */
+  // No moving video for people who ask for less motion or less data
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches || !!(navigator.connection || {}).saveData;
+  // Header: always a way back to the public site, and Help
+  const webLink = () => `<a class="top__web" href="../" aria-label="Back to website" title="Back to website"><svg aria-hidden="true"><use href="#i-globe"/></svg><span>Back to website</span></a>`;
+  const helpBtn = () => `<button class="top__help" type="button" data-help aria-label="Help"><svg aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></button>`;
+
   function viewSignIn() {
     document.title = "Sign in — Rio Casting Client Portal";
     app.innerHTML = `
       <div class="auth">
         <section class="auth__brand">
+          <video class="auth__vid" muted loop playsinline${calm ? "" : " autoplay"} poster="../assets/video/pour-poster.jpg?v=1" src="../assets/video/pour-loop.mp4?v=1" preload="${calm ? "none" : "auto"}" aria-hidden="true" tabindex="-1"></video>
           <a class="brand" href="../"><svg aria-hidden="true"><use href="#logo"/></svg><span><b>RÍO CASTING</b><small>Creation without limits</small></span></a>
           <div>
             <h1>Order, quote, <em>track.</em></h1>
@@ -122,6 +129,10 @@
           <ul class="auth__perks"><li>Orders from mold, wax or CAD</li><li>Quotes at today's metal prices</li><li>Live status for every piece</li></ul>
         </section>
         <section class="auth__side">
+          <div class="auth__bar">
+            <a class="btn btn--line btn--sm" href="../"><svg aria-hidden="true"><use href="#i-back"/></svg>Back to website</a>
+            <button class="btn btn--line btn--sm" type="button" data-help><svg aria-hidden="true"><use href="#i-help"/></svg>Help</button>
+          </div>
           <div class="signin" id="signin"></div>
         </section>
       </div>`;
@@ -219,8 +230,9 @@
       <header class="top">
         <div class="wrap top__in">
           <a class="brand" href="../" aria-label="Rio Casting home"><svg aria-hidden="true"><use href="#logo"/></svg><span><b>RÍO CASTING</b><small>Creation without limits</small></span></a>
-          <span class="top__tag">Quote estimate</span>
-          <a class="me__out top__in-r" href="#/signin" id="guestIn">Sign in</a>
+          ${webLink()}
+          <span class="top__in-r">${helpBtn()}</span>
+          <a class="me__out" href="#/signin" id="guestIn">Sign in</a>
         </div>
       </header>
       <main id="main"><div class="wrap">${inner}</div></main>`;
@@ -243,7 +255,7 @@
       <header class="top">
         <div class="wrap top__in">
           <a class="brand" href="#/home" aria-label="Rio Casting client portal — home"><svg aria-hidden="true"><use href="#logo"/></svg><span><b>RÍO CASTING</b><small>Creation without limits</small></span></a>
-          <span class="top__tag">Client portal</span>
+          ${webLink()}
           <nav class="tabs" aria-label="Portal">
             ${tab("home", "home", "Home")}
             ${tab("orders", "box", "Orders")}
@@ -251,6 +263,7 @@
             ${tab("account", "user", "Account")}
           </nav>
           <div class="me">
+            ${helpBtn()}
             <span class="me__av" aria-hidden="true">${CLIENT.first[0]}${CLIENT.last[0]}</span>
             <span class="me__name">${CLIENT.first}</span>
             <button class="me__out" type="button" id="signout">Sign out</button>
@@ -445,6 +458,12 @@
     }
   });
   window.RIO_PRICES.start();
+  window.RioHelp({ esc, contact: CONTACT });
+  // Leaving for the public site drops a started order: ask first
+  app.addEventListener("click", e => {
+    const a = e.target.closest('a[href="../"]');
+    if (a && document.body.classList.contains("is-flow") && flow.dirty() && !confirm("Leave for the website? What you entered will be lost.")) e.preventDefault();
+  });
 
   /* ----------------------------------------------------------------- router */
   const PUBLIC = ["signin", "request", "quote"];

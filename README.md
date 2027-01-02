@@ -49,7 +49,7 @@ Todo está en `assets/js/config.js`: dirección, teléfono, email y el feed de p
 ## Secciones
 
 1. Hero: botón principal **Estimate your quote** (lleva al flujo de cotización del portal) y secundario **Today's metal prices**. Video del vertido sobre el molde de la R ("Rio casting header 3", 8 s: molde vacío → vertido → R llena), a la derecha del texto en escritorio y arriba en móvil, siempre con la R completa a la vista. Se recortaron las franjas negras laterales; sus bordes se funden con el fondo y, como cuenta una historia, se desvanece en el último segundo antes de volver a empezar. Se sirve en 1600 px (1,5 MB) o 960 px en móvil (0,5 MB), sin audio y con imagen de póster (la R llena) mientras carga. El hero queda fijo y el resto de la página sube encima como una cortina.
-2. The Rio Standard (antes "Our principle"): texto grande y de peso que se revela palabra por palabra con el scroll; al lado, la joya en línea SVG cambia de forma y de metal en un loop propio (sin etiquetas).
+2. The Rio Standard (antes "Our principle"): texto grande y de peso, siempre visible (sin efecto de scroll, a pedido del cliente); al lado, la joya en línea SVG cambia de forma y de metal en un loop propio (sin etiquetas).
 3. (Se eliminaron la franja de datos y la marquesina; esa info se repite más abajo.)
 4. Our Advantage (antes "Capabilities"): 4 cards con íconos propios y hover (Metal Casting, CAD Design + 3D Printing, Laser Scanning & Engraving, Finishing). Cada card muestra un extracto y un enlace "See more" que abre la card completa (subtítulo, textos y "Our Capabilities") en un modal (`<dialog>`, se cierra con la X, Esc o tocando fuera).
 5. Material library ("We can cast any precious & non-precious metal."): datos del Excel del cliente "Metals and Non Metals". 15 metales en dos grupos: Precious (Karat Gold, Fine Gold, Sterling Silver, Fine Silver, Palladium) y Non-precious (Silver Color, Brass, Bronze, Steel, White Metal, Aluminum, Copper, Cobalt, Thay Gold, Gunmetal). Cada ficha muestra "Fascinating facts", los kilates o la aleación, los colores y el precio spot cuando aplica. Thay Gold (con Y, es una creación del cliente) lleva la nomenclatura "CuZn (base) 1997". Los datos están en `METALS` dentro de `assets/js/catalog.js`.
@@ -64,15 +64,18 @@ No incluye fotos de joyas, por decisión de producto. El hero usa el video propi
 El botón "Client login" del header lleva a `portal/`. Es un prototipo navegable con datos de ejemplo (no indexado, no envía ni guarda nada; las fotos y archivos que se suben se quedan en la pestaña del navegador).
 
 - **Entrada:** primero pregunta si ya es cliente. *Already a member?* → usuario y contraseña (demo: `maria.torres` / `Demo2026`). *Not a member yet* → datos para pedir una cuenta a Río, o cotizar como invitado. El registro en línea queda para cuando el correo funcione en el dominio propio.
+  En el panel azul corre un loop corto de fundición (`assets/video/pour-loop.mp4`, recortado de `_video-sources/src3.mp4`).
+- **Siempre a mano:** *Back to website* y *Help* en todas las pantallas. Help es una lista fija de preguntas y respuestas (`portal/help.js`), sin chat ni IA.
 - **Inicio:** dos accesos grandes, **Create an order** y **Estimate your quote**, y debajo los pedidos agrupados por estado (cada grupo abre Orders filtrado).
 - **Orders:** filtro por estado; primero las que entraron primero y al final las entregadas. En el inicio, *Latest updates* abre cada orden. **Quotes** se titula *Purchase history*.
 - **Flujo (orden y cotización comparten pasos):** From (Mold · Wax · CAD) → modelo → metal → pieza → cantidad → revisión → confirmación.
-  - *Mold:* molde existente (buscador por nombre o número RC; la lista completa solo con "All my molds") o molde nuevo (nombre, foto o tomar foto, peso del modelo maestro opcional).
+  - *Mold:* molde existente (buscador por nombre o número RC; la lista completa solo con "All my molds") o molde nuevo (nombre, foto o tomar foto, peso del modelo maestro opcional). Con un molde existente no se pregunta la pieza: metal → cantidad.
   - *Wax:* nombre, foto y peso de la cera. 
-  - *CAD:* un paso más, **Service**: *Existing CAD* (sube su archivo STL, 3DM, OBJ o STEP desde el dispositivo, o lo escoge en *My files*, los que ya subió; hoy son ejemplos en `FILES`, `portal/flow.js`, con imágenes en `portal/samples/`) o *Request a CAD* (sube referencias y Río lo diseña), y qué necesita. Los pasos cambian según el servicio (`stepsOf()` en `portal/flow.js`):
-    - *Only casting:* archivo → metal → cantidad y descripción. Con *Request a CAD* también pregunta la pieza.
-    - *Finish:* archivo → metal → pieza (talla o ajustes) → cantidad.
+  - *CAD:* un paso más, **Service**: *Existing CAD* (sube su archivo STL, 3DM, OBJ o JCD, uno a la vez, arrastrándolo o desde el dispositivo, o lo escoge en *My files*, los que ya subió; hoy son ejemplos en `FILES`, `portal/flow.js`, con imágenes en `portal/samples/`) o *Request a CAD* (sube referencias y Río lo diseña), y qué necesita. Los pasos cambian según el servicio (`stepsOf()` en `portal/flow.js`):
+    - *Casting:* archivo → metal → cantidad. Con *Request a CAD* también pregunta la pieza.
+    - *Finish:* archivo → metal → pieza (talla) → cantidad.
     - *Wax:* solo impresión en cera: archivo → cantidad, sin metal. Con *Request a CAD* también pregunta la pieza.
+    - En *Existing CAD*, **Instructions** despliega los componentes del archivo (A, B, C…: nombre y descripción) cuando trae más de una pieza.
     - Sin peso ni metal (wax, o un CAD por diseñar) el precio sale "On quote".
   - *Metal:* sale de la Material library (mismos 15 metales). Kilate y color según el metal. Al lado, la calculadora de casting weight: peso de metal por pieza y su valor con el precio del día.
   - *Pieza:* Ring pide talla (US 3–13, medias tallas); el resto, una descripción.
